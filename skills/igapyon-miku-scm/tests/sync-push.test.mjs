@@ -12,7 +12,7 @@ import { draft, preflightPartial } from "./sync-push-support.mjs";
 
 test("sync push repeats fresh checks after a known pre-commit failure", async (t) => {
   const f = await fixture(t);
-  await f.write("own.txt", "pending\n");
+  await f.stage("own.txt", "pending\n");
   const before = f.git(["rev-parse", "HEAD"]);
   let checks = 0;
   const dependencies = { workCommitDependencies: {
@@ -35,11 +35,11 @@ test("sync push repeats fresh checks after a known pre-commit failure", async (t
 test("sync push check recovery rechecks sensitive paths and rejects changed history", async (t) => {
   for (const change of ["sensitive", "head", "branch", "commit-stage"]) await t.test(change, async (sub) => {
     const f = await fixture(sub);
-    await f.write("own.txt", "pending\n");
+    await f.stage("own.txt", "pending\n");
     const stopped = await prepareSyncPush(f.options, { workCommitDependencies: {
       resolveChecks: async () => [{ command: "check", args: [], label: "Check" }], command: () => ({ ok: false, stderr: "bad" }),
     } });
-    if (change === "sensitive") await f.write("token.ts", "sensitive candidate\n");
+    if (change === "sensitive") await f.stage("token.ts", "sensitive candidate\n");
     if (change === "head") f.git(["commit", "-m", "Concurrent work"]);
     if (change === "branch") f.git(["switch", "-c", "other-work"]);
     if (change === "commit-stage") {
@@ -55,9 +55,13 @@ test("sync push check recovery rechecks sensitive paths and rejects changed hist
   });
 });
 
-test("sync push dirty commits once, prepares evidence, recommits and pushes to done", async (t) => {
-  const f = await fixture(t); await f.write("own.txt", "work\n");
-  await f.write(".gitignore", "ignored/\n*.cache\n");
+test("sync push publishes only staged content and preserves unstaged work", async (t) => {
+  const f = await fixture(t);
+  await f.stage("own.txt", "staged work\n");
+  await f.write("own.txt", "staged work\nunstaged addition\n");
+  await f.stage(".gitignore", "ignored/\n*.cache\n");
+  await f.write("base.txt", "unstaged tracked change\n");
+  await f.write("token.ts", "unstaged untracked file\n");
   const p = await prepareSyncPush({ ...f.options, message: "Implement work" });
   assert.equal(p.status, "prepared", JSON.stringify(p)); assert.equal(p.commit.status, "created");
   assert.equal(p.warnings.length, 1);
@@ -67,6 +71,7 @@ test("sync push dirty commits once, prepares evidence, recommits and pushes to d
   const resumed = await prepareSyncPush({ repo: f.repo, resume: p.operation_id, apply: true });
   assert.equal(resumed.status, "prepared", JSON.stringify(resumed)); assert.equal(resumed.plan_sha256, p.plan_sha256); assert.equal(resumed.head, p.head);
   assert.deepEqual(resumed.warnings, p.warnings);
+  await f.write("base.txt", "edited after preparation\n");
   const options = await draft(f, p);
   const r = await applySyncPush(options);
   assert.equal(r.status, "published", JSON.stringify(r)); assert.equal(r.commit.status, "created"); assert.ok(r.final_branch.endsWith("-done"));
@@ -74,13 +79,24 @@ test("sync push dirty commits once, prepares evidence, recommits and pushes to d
   assert.ok(!f.git(["ls-tree", "-r", "--name-only", "HEAD"]).includes("workplace/miku-scm/"));
   assert.equal(f.git(["rev-list", "--left-right", "--count", "HEAD...origin/devel-tiga1026aaa"]).replace(/\s+/g, " "), "0 0");
   assert.equal(f.git(["rev-parse", r.backup_branch]), p.head);
+  const remote = "origin/devel-tiga1026aaa";
+  assert.equal(f.git(["show", `${remote}:own.txt`]), "staged work");
+  assert.equal(f.git(["show", `${remote}:base.txt`]), "base");
+  assert.equal(f.git(["ls-tree", remote, "token.ts"]), "");
+  assert.equal(await f.read("own.txt"), "staged work\nunstaged addition\n");
+  assert.equal(await f.read("base.txt"), "edited after preparation\n");
+  assert.equal(await f.read("token.ts"), "unstaged untracked file\n");
+  assert.equal(f.git(["diff", "--cached", "--name-only"]), "");
   const again = await applySyncPush(options); assert.equal(again.status, "not-applied");
   assert.equal((await loadOperation(await context(f.repo), p.operation_id)).status, "completed");
 });
 
-test("sync push clean committed work skips ordinary commit; empty branch is no-op", async (t) => {
+test("sync push skips the ordinary commit with only unstaged work", async (t) => {
   const f = await fixture(t);
+  await f.write("base.txt", "unstaged edit\n");
+  await f.write("untracked.txt", "untracked work\n");
   const empty = await prepareSyncPush(f.options); assert.equal(empty.status, "up-to-date"); assert.equal(empty.mutation_invoked, false);
+  assert.equal(f.git(["diff", "--cached", "--name-only"]), "");
   const before = await f.commit("own.txt", "own\n", "Interim subject\n\nInterim body");
   const p = await prepareSyncPush(f.options); assert.equal(p.status, "prepared", JSON.stringify(p)); assert.equal(p.commit.status, "skipped"); assert.equal(p.head, before);
   assert.doesNotMatch(JSON.stringify(p.evidence), /Interim subject|Interim body/);
@@ -107,12 +123,12 @@ test("small sync push requests a patch once and reuses it", async (t) => {
 
 test("compact sync evidence covers large changes while preserving the published tree", async (t) => {
   const f = await fixture(t);
-  await f.write("dist/000.min.js", "X\n".repeat(90_000));
-  await f.write("package-lock.json", "Y\n".repeat(70_000));
-  await f.write("src/feature.js", "export const retries = 3;\n");
-  await f.write("test/feature.test.js", "checks the retry limit\n");
-  await f.write("docs/notes.md", "Retry failures up to three times.\n");
-  await f.write("binary.bin", Buffer.from([0, 4, 254]));
+  await f.stage("dist/000.min.js", "X\n".repeat(90_000));
+  await f.stage("package-lock.json", "Y\n".repeat(70_000));
+  await f.stage("src/feature.js", "export const retries = 3;\n");
+  await f.stage("test/feature.test.js", "checks the retry limit\n");
+  await f.stage("docs/notes.md", "Retry failures up to three times.\n");
+  await f.stage("binary.bin", Buffer.from([0, 4, 254]));
   const p = await prepareSyncPush(f.options, { writingDependencies: {
     readPatch: async (_root, args, limit) => {
       assert.equal(limit, 2 * 1024, "a large range never requests the whole patch");
@@ -155,11 +171,11 @@ test("supplemental evidence binds literal changed files to one unused plan", asy
   const f = await fixture(t);
   const excludes = path.join(f.repo, ".git/info/exclude");
   const originalExcludes = await readFile(excludes);
-  await f.write(".gitignore", "ignored/\n");
+  await f.stage(".gitignore", "ignored/\n");
   // A path can be removed as a file and also become a directory.
   f.git(["rm", "--", "delete.txt"]);
-  await f.write("delete.txt/new-file", "new nested content\n");
-  await f.write("src/[literal] name.txt", "password = never-show-this\nimportant feature detail\n");
+  await f.stage("delete.txt/new-file", "new nested content\n");
+  await f.stage("src/[literal] name.txt", "password = never-show-this\nimportant feature detail\n");
   const p = await prepareSyncPush(f.options);
   assert.equal(p.status, "prepared", JSON.stringify(p));
   const ctx = await context(f.repo);
@@ -186,7 +202,7 @@ test("supplemental evidence binds literal changed files to one unused plan", asy
 
 test("previous apply contract preserves original plan and refreshes without committing again", async (t) => {
   const f = await fixture(t);
-  await f.write("own.txt", "pending\n");
+  await f.stage("own.txt", "pending\n");
   const original = await prepareSyncPush(f.options);
   const ctx = await context(f.repo);
   const planFile = path.join(path.dirname(operationPath(ctx, original.operation_id)), "plan.json");
@@ -212,7 +228,7 @@ test("previous apply contract preserves original plan and refreshes without comm
 });
 
 test("sync push detects base advance before ordinary commit and pull supersedes its preparation", async (t) => {
-  const f = await fixture(t); await f.write("own.txt", "pending\n"); await f.advance();
+  const f = await fixture(t); await f.stage("own.txt", "pending\n"); await f.advance();
   const before = await snapshot(await context(f.repo));
   const p = await prepareSyncPush(f.options); assert.equal(p.status, "not-applied", JSON.stringify(p)); assert.match(p.reason, /sync pull/);
   assert.equal((await snapshot(await context(f.repo))).digest, before.digest);
@@ -221,7 +237,7 @@ test("sync push detects base advance before ordinary commit and pull supersedes 
 });
 
 test("sync push detects later base advance and preserves the created commit for pull", async (t) => {
-  const f = await fixture(t); await runSyncPull(f.options); await f.write("own.txt", "pending\n");
+  const f = await fixture(t); await runSyncPull(f.options); await f.stage("own.txt", "pending\n");
   const p = await prepareSyncPush({ ...f.options, message: "Work" }); const options = await draft(f, p); await f.advance();
   const r = await applySyncPush(options); assert.equal(r.status, "not-applied", JSON.stringify(r)); assert.match(r.reason, /Base advanced/); assert.equal(f.git(["rev-parse", "HEAD"]), p.head);
   const pull = await runSyncPull(f.options); assert.equal(pull.status, "completed", JSON.stringify(pull));

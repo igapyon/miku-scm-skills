@@ -21,7 +21,7 @@ test("sync push parser requires immutable apply evidence and no arbitrary option
 });
 
 test("sync push preserves a prepared dirty commit after a draft rejection and permits cancel", async (t) => {
-  const f = await fixture(t); await f.write("own.txt", "own\n"); const p = await prepareSyncPush({ ...f.options, message: "Own work" }); await draft(f, p);
+  const f = await fixture(t); await f.stage("own.txt", "own\n"); const p = await prepareSyncPush({ ...f.options, message: "Own work" }); await draft(f, p);
   const ready = await prepareSyncPushDraft({ repo: f.repo, operation: p.operation_id, expectedPlanSha256: p.plan_sha256 });
   await f.write(ready.draft_path, "Changed\n");
   const options = { repo: f.repo, operation: p.operation_id, expectedPlanSha256: p.plan_sha256, prDraft: ready.draft_path, expectedDraftSha256: ready.draft_sha256, apply: true };
@@ -45,9 +45,10 @@ test("sync push unknown publication cannot be cleared by pull or a resend", asyn
 });
 
 test("repeated sync push reuses the exact preparation and saved draft", async (t) => {
-  const f = await fixture(t); await f.write("own.txt", "work\n");
+  const f = await fixture(t); await f.stage("own.txt", "work\n");
   const p = await prepareSyncPush({ ...f.options, message: "Work" }); const options = await draft(f, p);
   const state = await f.read(`workplace/miku-scm/sync/operations/${p.operation_id}/state.json`);
+  await f.write("own.txt", "still in progress\n");
   const resumed = await prepareSyncPush(f.options);
   assert.equal(resumed.operation_id, p.operation_id); assert.equal(resumed.plan_sha256, p.plan_sha256);
   assert.equal(resumed.continuation, "resumed-preparation"); assert.equal(resumed.mutation_invoked, false);
@@ -56,11 +57,11 @@ test("repeated sync push reuses the exact preparation and saved draft", async (t
   assert.equal((await applySyncPush(options)).status, "published");
 });
 
-test("changed work supersedes an unapplied plan and preserves its old draft", async (t) => {
+test("new staged work supersedes an unapplied plan and preserves its old draft", async (t) => {
   const f = await fixture(t); await f.commit("own.txt", "first\n");
   const p = await prepareSyncPush(f.options); const oldApply = await draft(f, p);
   const oldDraft = await f.read(p.suggested_draft_path);
-  await f.write("own.txt", "latest\n");
+  await f.stage("own.txt", "latest\n");
   const next = await prepareSyncPush({ ...f.options, message: "Latest work" });
   assert.equal(next.status, "prepared", JSON.stringify(next)); assert.notEqual(next.operation_id, p.operation_id);
   assert.notEqual(next.suggested_draft_path, p.suggested_draft_path);

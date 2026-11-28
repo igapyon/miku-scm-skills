@@ -10,7 +10,7 @@ import { draft, preflightPartial } from "./sync-push-support.mjs";
 test("repeating sync push automatically recovers a structured preflight partial and publishes current work", async (t) => {
   const f = await fixture(t); const { p, stopped } = await preflightPartial(f);
   const backup = f.git(["rev-parse", stopped.backup_branch]);
-  await f.commit("later.txt", "later committed work\n"); await f.write("pending.txt", "latest pending work\n");
+  await f.commit("later.txt", "later committed work\n"); await f.stage("pending.txt", "latest pending work\n");
   const next = await prepareSyncPush({ ...f.options, message: "Latest work" });
   assert.equal(next.status, "prepared", JSON.stringify(next)); assert.equal(next.continuation, "recovered-before-push");
   assert.equal((await loadOperation(await context(f.repo), p.operation_id)).status, "recovered");
@@ -22,7 +22,7 @@ test("repeating sync push automatically recovers a structured preflight partial 
 });
 
 test("storage failure before reset retains the original plan for the same sync push command", async (t) => {
-  const f = await fixture(t); await f.write("own.txt", "work\n");
+  const f = await fixture(t); await f.stage("own.txt", "work\n");
   const p = await prepareSyncPush(f.options); const options = await draft(f, p);
   const stopped = await applySyncPush(options, { recommitPushDependencies: { checkPublicationStorage: async () => { throw new Error("storage not writable"); } } });
   assert.equal(stopped.status, "not-applied"); assert.equal(stopped.publication_state, "not-started");

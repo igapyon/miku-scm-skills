@@ -18,7 +18,7 @@ const githubGit = (cwd, args, options) => {
 
 async function completedOperation(t) {
   const f = await fixture(t);
-  await f.write("change.txt", "new behavior\n");
+  await f.stage("change.txt", "new behavior\n");
   const prepared = await prepareSyncPush(f.options, { git: githubGit });
   assert.equal(prepared.status, "prepared", JSON.stringify(prepared));
   const branch = f.git(["branch", "--show-current"]);
@@ -247,7 +247,7 @@ test("an existing pull whose detail read fails can only be reconciled, never rep
 
 test("sync push defers its old PR lookup and creates one verified Draft PR after Git publication", async (t) => {
   const f = await fixture(t);
-  await f.write("feature.txt", "feature\n");
+  await f.stage("feature.txt", "feature\n");
   const prepared = await prepareSyncPush(f.options, { git: githubGit });
   const workBranch = f.git(["branch", "--show-current"]);
   const apply = await draft(f, prepared);
@@ -291,7 +291,7 @@ test("sync push defers its old PR lookup and creates one verified Draft PR after
 
 test("sync push succeeds and leaves a manual Draft PR handoff when gh is missing", async (t) => {
   const f = await fixture(t);
-  await f.write("feature.txt", "feature\n");
+  await f.stage("feature.txt", "feature\n");
   const prepared = await prepareSyncPush(f.options, { git: githubGit });
   const workBranch = f.git(["branch", "--show-current"]);
   const apply = await draft(f, prepared);

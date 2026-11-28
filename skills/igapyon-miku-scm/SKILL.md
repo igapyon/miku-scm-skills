@@ -101,9 +101,9 @@ references only for an exception or maintenance task. See
   Approval never transfers between workflows.
 - Before tracked-content changes or ordinary commits, inspect the target branch
   and worktree. Do not mutate a frozen `-done` branch or discard unrelated work.
-  `work.commit` and sync push include all ordinary non-ignored staged, unstaged
-  and untracked changes within their documented scope.
-- Potentially sensitive paths stop before staging. Show the returned paths and
+  `work.commit` includes ordinary non-ignored changes. Sync push commits only
+  staged changes and leaves unstaged and untracked work in place.
+- Potentially sensitive paths stop before committing. Show the returned paths and
   wait for explicit consent; then pass `--allow-sensitive-path` for each agreed
   path. The original commit/push request is not that consent. Local file consent
   never authorizes an Issue write.

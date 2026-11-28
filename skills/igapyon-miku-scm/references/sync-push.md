@@ -24,14 +24,15 @@ Integrate the reviewed work on a separate work branch first.
 Fetch honors the remote's branch refspecs and tag settings under the
 [pull mapping rules](sync-pull.md#requirements-and-base-selection). Both the
 shared base and, when publication is needed, the work branch must map to their
-expected remote-tracking refs. A clean no-op needs only the base mapping.
+expected remote-tracking refs. A no-op needs only the base mapping.
 An unfetchable publication branch stops before an
 ordinary commit; sync does not expand the configured fetch range to repair it.
 
-The ordinary commit stage includes all current ordinary non-ignored staged,
-unstaged and untracked changes, including work outside the latest request;
-the existing `work.commit` sensitive-path and validation checks still apply.
-Unapproved sensitive paths stop before staging. Show the candidates, wait for
+The ordinary commit stage commits only the contents staged in the index,
+including the staged portion of a partially staged file. Unstaged and untracked
+work stays in the worktree. Existing commits above the base remain in scope.
+The existing `work.commit` sensitive-path and validation checks still apply.
+Unapproved sensitive staged paths stop before committing. Show the candidates, wait for
 explicit user consent, and repeat preparation with `--allow-sensitive-path`
 for each agreed path. A stopped preparation has made no ordinary commit;
 start fresh preparation with that bounded consent.
@@ -126,17 +127,16 @@ Use the native command form, report a notice for Linux/other platforms, and
 require an active work branch, no conflicting
 Git operation and no other pending sync. Fetch once and stop **before an
 ordinary commit** if the fetched base is not an ancestor of HEAD. Run fixed
-publication preflight (allow dirty only for this read-only preparation) to
-check the destination/upstream/completion branch before committing. If the
-worktree is clean and HEAD equals that fetched base, save a completed
+publication preflight to check the destination, upstream and completion branch
+before committing. If the index has no changes and HEAD equals that fetched base, save a completed
 `up-to-date` operation immediately; skip the work-branch mapping, local done
 branch collision check and publication preflight because no publication follows.
 
-Dirty work calls existing `work.commit` once; carry its scope, sensitive-path
-checks, version notice, title fallback and repository checks unchanged.
+Staged changes call the existing `work.commit` helper in staged-only mode.
+Its sensitive-path checks, version notice, title fallback and repository checks apply.
 `committed` is the only result that advances; partial/not-applied/conflict or
-an exception stops. Clean work skips this commit. No commits above base is
-`up-to-date`. Otherwise bind clean branch/HEAD, base SHA, remote expectation,
+an exception stops. An unchanged index skips this commit. No commits above base is
+`up-to-date`. Otherwise bind branch/HEAD, the unchanged index, base SHA, remote expectation,
 bounded exact-range PR evidence, draft path and apply contract to a plan
 digest stored in ignored `workplace/miku-scm/sync/operations/<id>/`.
 
@@ -148,7 +148,7 @@ needs-sync-pull push only when apply has never started.
 ## Apply contract
 
 Require exact contained plan identity/digest, current apply contract, prepared
-unconsumed operation, original clean snapshot, exact suggested draft path and
+unconsumed operation, prepared branch/HEAD and index, exact suggested draft path and
 draft bytes. Expand actual `remote get-url --all` and `--push --all` URLs;
 require one fetch and push URL for the same repository and reject mirrors.
 Bind their full digest and the fetch/tag configuration without storing
@@ -158,7 +158,8 @@ fetch/push/verification. Bind the prepared remote branch expectation too.
 
 Fetch again before apply; a changed base stops with a fresh-evidence /
 `sync pull` instruction while preserving the ordinary commit. Delegate to
-`pr.recommit.push` with the pinned base and draft. Share its backup, explicit
+`pr.recommit.push` with the pinned base and draft. Recommit must preserve the
+prepared commit tree and leave the index in sync with HEAD. Share its backup, explicit
 remote lease/new-branch absence expectation, publication attempt receipt, exact
 post-push `0 0` check and `-done` rename. Only after those results and the
 operation's `completed` state are saved does the helper inspect or create a PR.
@@ -252,8 +253,8 @@ The helper verifies the plan digest and identity, backup and exact HEAD, current
 branch ancestry, unchanged remote configuration, and current remote branch
 absence. The legacy case also verifies missing failed plan/attempt files.
 It marks that operation `recovered` and creates a fresh sync
-push preparation from the current branch and worktree. That preparation commits
-ordinary dirty work under the normal checks and requires a new PR draft bound to
+push preparation from the current branch and index. That preparation commits
+staged changes under the normal checks and requires a new PR draft bound to
 the fresh evidence; it never reuses the consumed plan or draft. A base advance
 then returns `next_command: miku-scm sync pull`, with the old operation retired so
 pull can run. A remote branch appearing during fresh preparation stops before a

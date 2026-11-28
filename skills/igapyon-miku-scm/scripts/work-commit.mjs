@@ -87,6 +87,19 @@ function output(git, root, args, options) { return git(root, args, options).stdo
 function zeroPaths(value) { return value.split("\0").filter(Boolean); }
 function stablePaths(paths) { return [...new Set(paths)].sort(); }
 
+export const STAGED_DIFF_ARGS = Object.freeze(["diff", "--cached", "--binary", "--full-index", "--no-ext-diff", "--no-textconv"]);
+
+function stagedPaths(root, git) {
+  return stablePaths(zeroPaths(output(git, root, ["diff", "--cached", "--name-only", "-z", "--no-renames"])));
+}
+
+function readIndexFile(root, git, file) {
+  const name = path.relative(root, file).split(path.sep).join("/");
+  const entry = git(root, ["show", `:${name}`], { allowFailure: true });
+  if (!entry.ok) throw Object.assign(new Error(`File is absent from the index: ${name}`), { code: "ENOENT" });
+  return entry.stdout;
+}
+
 const VERSION_SOURCE_PATHS = Object.freeze([
   "pom.xml",
   "skills/igapyon-mikuku-agent/references/VERSION.md",
@@ -260,6 +273,7 @@ export function parseArgs(argv, cwd = process.cwd()) {
 export async function runWorkCommit(options, dependencies = {}) {
   const git = dependencies.git ?? createGitRunner();
   const command = dependencies.command ?? createCommandRunner();
+  const stagedOnly = options.stagedOnly === true;
   let root;
   let branch;
   let headBefore;
@@ -288,15 +302,17 @@ export async function runWorkCommit(options, dependencies = {}) {
       });
     }
     warnings = await ensureOperationalExclusion(root, git);
-    paths = changedPaths(root, git);
+    paths = stagedOnly ? stagedPaths(root, git) : changedPaths(root, git);
+    if (stagedOnly && paths.some(isOperationalPath)) throw new Error("Operational files must be unstaged before sync push");
     const conflicts = zeroPaths(output(git, root, ["diff", "--name-only", "--diff-filter=U", "-z"]));
-    try { packageText = await (dependencies.readFile ?? readFile)(path.join(root, "package.json"), "utf8"); }
+    const read = stagedOnly ? (file) => readIndexFile(root, git, file) : dependencies.readFile ?? readFile;
+    try { packageText = await read(path.join(root, "package.json"), "utf8"); }
     catch (error) { if (error?.code !== "ENOENT") throw error; packageText = ""; }
     packagePolicy = packageText ? parsePackageVersionPolicy(packageText) : { configured: false };
-    versionNotice = await readVersionNotice(root, headBefore, paths, git, dependencies.readFile, packageText);
+    versionNotice = await readVersionNotice(root, headBefore, paths, git, read, packageText);
     checks = dependencies.resolveChecks
       ? await dependencies.resolveChecks(root)
-      : await resolveChecks(root, dependencies.readFile, packageText);
+      : await resolveChecks(root, read, packageText);
 
     if (conflicts.length > 0) return result("conflict", { repository: root, branch, head_before: headBefore, conflicted_paths: conflicts, mutation_invoked: false });
     if (paths.length === 0) return result("up-to-date", { repository: root, branch, head_before: headBefore, warnings, reason: "No changes required; there is nothing to commit", mutation_invoked: false });
@@ -307,7 +323,7 @@ export async function runWorkCommit(options, dependencies = {}) {
     if (unapproved.length > 0) return result("not-applied", { repository: root, branch, head_before: headBefore, paths, warnings, sensitive_paths: unapproved, reason: "Potentially sensitive filenames require user consent before committing", next_action: "Show these paths, obtain explicit user consent, then rerun this workflow with --allow-sensitive-path for each agreed path", mutation_invoked: false });
     if (versionNotice.alignment === "mismatch") return result("not-applied", { repository: root, branch, head_before: headBefore, paths, version_notice: versionNotice, reason: "Coupled version sources are mismatched", mutation_invoked: false });
 
-    ({ message, source: messageSource } = await resolveCommitMessage(root, headBefore, paths, versionNotice, options.message, git, dependencies.readFile));
+    ({ message, source: messageSource } = await resolveCommitMessage(root, headBefore, paths, versionNotice, options.message, git, read));
     if (!message) return result("not-applied", { repository: root, branch, head_before: headBefore, paths, reason: "Commit message is empty", mutation_invoked: false });
   } catch (error) {
     throw preMutationFailure(error);
@@ -323,21 +339,21 @@ export async function runWorkCommit(options, dependencies = {}) {
   };
   try {
     assertCommitLocation();
-    const pathsToStage = changedPaths(root, git, false).filter((name) => paths.includes(name));
+    const pathsToStage = stagedOnly ? [] : changedPaths(root, git, false).filter((name) => paths.includes(name));
     if (pathsToStage.length) git(root, ["add", "--all", "--pathspec-from-file=-", "--pathspec-file-nul"], {
       input: pathsToStage.map((name) => `:(literal)${name}\0`).join(""),
     });
     staged = true;
-    const stagedPaths = stablePaths(zeroPaths(output(git, root, ["diff", "--cached", "--name-only", "-z", "--no-renames"])));
-    if (JSON.stringify(stagedPaths) !== JSON.stringify(paths)) throw new Error("Staged paths differ from the reviewed non-ignored worktree paths");
+    if (JSON.stringify(stagedPaths(root, git)) !== JSON.stringify(paths)) throw new Error("Staged paths differ from the reviewed commit paths");
     if (packagePolicy.configured) {
       const stagedPackage = git(root, ["show", ":package.json"], { allowFailure: true });
       if (!stagedPackage.ok || stagedPackage.stdout !== packageText) {
         throw new Error("The staged package.json differs from the package version policy used for this commit");
       }
     }
-    const stagedDiff = output(git, root, ["diff", "--cached", "--binary", "--full-index", "--no-ext-diff", "--no-textconv"]);
+    const stagedDiff = output(git, root, STAGED_DIFF_ARGS);
     const stagedDigest = sha256(stagedDiff);
+    if (stagedOnly && stagedDigest !== options.expectedIndexDigest) throw new Error("Staged content changed before commit checks");
 
     stage = "pre-commit-check";
     for (const check of checks) {
@@ -346,20 +362,21 @@ export async function runWorkCommit(options, dependencies = {}) {
     }
 
     stage = "post-check-verify";
-    const verifiedPaths = stablePaths(zeroPaths(output(git, root, ["diff", "--cached", "--name-only", "-z", "--no-renames"])));
-    const verifiedDigest = sha256(output(git, root, ["diff", "--cached", "--binary", "--full-index", "--no-ext-diff", "--no-textconv"]));
+    const verifiedPaths = stagedPaths(root, git);
+    const verifiedDigest = sha256(output(git, root, STAGED_DIFF_ARGS));
     if (JSON.stringify(verifiedPaths) !== JSON.stringify(paths) || verifiedDigest !== stagedDigest) {
       throw new Error("Pre-commit checks changed the staged content; rerun work.commit with the refreshed worktree");
     }
-    const postCheckUnstagedPaths = stablePaths(zeroPaths(output(git, root, ["diff", "--name-only", "-z", "--no-renames", "--"], { allowFailure: true }))).filter((name) => !isOperationalPath(name));
-    const postCheckUntrackedPaths = stablePaths(zeroPaths(output(git, root, ["ls-files", "--others", "--exclude-standard", "-z"]))).filter((name) => !isOperationalPath(name));
-    if (postCheckUnstagedPaths.length > 0 || postCheckUntrackedPaths.length > 0) {
-      const changedAfterChecks = stablePaths([...postCheckUnstagedPaths, ...postCheckUntrackedPaths]);
-      const failure = new Error("Pre-commit checks changed the worktree; rerun work.commit with the refreshed worktree");
-      failure.postCheckUnstagedPaths = postCheckUnstagedPaths;
-      failure.postCheckUntrackedPaths = postCheckUntrackedPaths;
-      failure.changedAfterChecks = changedAfterChecks;
-      throw failure;
+    if (!stagedOnly) {
+      const postCheckUnstagedPaths = stablePaths(zeroPaths(output(git, root, ["diff", "--name-only", "-z", "--no-renames", "--"], { allowFailure: true }))).filter((name) => !isOperationalPath(name));
+      const postCheckUntrackedPaths = stablePaths(zeroPaths(output(git, root, ["ls-files", "--others", "--exclude-standard", "-z"]))).filter((name) => !isOperationalPath(name));
+      if (postCheckUnstagedPaths.length > 0 || postCheckUntrackedPaths.length > 0) {
+        const failure = new Error("Pre-commit checks changed the worktree; rerun work.commit with the refreshed worktree");
+        failure.postCheckUnstagedPaths = postCheckUnstagedPaths;
+        failure.postCheckUntrackedPaths = postCheckUntrackedPaths;
+        failure.changedAfterChecks = stablePaths([...postCheckUnstagedPaths, ...postCheckUntrackedPaths]);
+        throw failure;
+      }
     }
 
     assertCommitLocation();
@@ -375,7 +392,8 @@ export async function runWorkCommit(options, dependencies = {}) {
     }
     const finalPaths = changedPaths(root, git);
     const clean = finalPaths.length === 0;
-    return result(clean ? "committed" : "partial", {
+    const commitComplete = stagedOnly ? stagedPaths(root, git).length === 0 : clean;
+    return result(commitComplete ? "committed" : "partial", {
       repository: root,
       branch,
       head_before: headBefore,

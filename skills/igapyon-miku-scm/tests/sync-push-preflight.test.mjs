@@ -10,11 +10,12 @@ import { createGitRunner } from "../scripts/post-recommit-publish.mjs";
 import { syncGit } from "../scripts/miku-scm-sync-state.mjs";
 import { runWorkflow } from "../scripts/miku-scm-run.mjs";
 
-for (const change of ["draft", "plan", "head", "push-url", "fetch-refspec", "tag-policy"]) test(`sync push rejects changed ${change} before recommit`, async (t) => {
+for (const change of ["draft", "plan", "head", "index", "push-url", "fetch-refspec", "tag-policy"]) test(`sync push rejects changed ${change} before recommit`, async (t) => {
   const f = await fixture(t); await f.commit("own.txt", "pending\n"); const p = await prepareSyncPush(f.options); const options = await draft(f, p);
   if (change === "draft") await f.write(options.prDraft, "Changed prose\n");
   if (change === "plan") await f.write(`workplace/miku-scm/sync/operations/${p.operation_id}/plan.json`, "{}\n");
   if (change === "head") await f.commit("later.txt", "later\n");
+  if (change === "index") await f.stage("later.txt", "later\n");
   if (change === "push-url") f.git(["remote", "set-url", "--push", "origin", path.join(f.directory, "other.git")]);
   if (change === "fetch-refspec") f.git(["config", "--add", "remote.origin.fetch", "^refs/heads/excluded"]);
   if (change === "tag-policy") f.git(["config", "remote.origin.tagOpt", "--no-tags"]);
@@ -23,14 +24,14 @@ for (const change of ["draft", "plan", "head", "push-url", "fetch-refspec", "tag
 });
 
 for (const stop of ["not-applied", "partial", "conflict"]) test(`sync push does not draft or publish after work.commit ${stop}`, async (t) => {
-  const f = await fixture(t); await f.write("own.txt", "work\n"); let evidence = 0;
+  const f = await fixture(t); await f.stage("own.txt", "work\n"); let evidence = 0;
   const r = await prepareSyncPush(f.options, { workCommit: async () => ({ status: stop, mutation_invoked: stop === "partial", reason: "fixed stop" }), prepareWriting: async () => { evidence++; throw new Error("must not draft"); } });
   assert.equal(r.status, stop, JSON.stringify(r)); assert.equal(evidence, 0); assert.equal(r.stage, "work-commit");
 });
 
 test("sync push retains its operation ID after a local commit and an evidence failure", async (t) => {
   const f = await fixture(t);
-  await f.write("own.txt", "local work\n");
+  await f.stage("own.txt", "local work\n");
   const stopped = await runWorkflow("repository.sync.push.prepare", [
     "--repo", f.repo, "--message", "Add local work", "--apply",
   ], {
@@ -53,7 +54,7 @@ test("sync push retains its operation ID after a local commit and an evidence fa
 
 test("sync push can restart preparation after consent for the displayed sensitive paths", async (t) => {
   const f = await fixture(t);
-  await f.write("token.ts", "export const kind = 'word';\n");
+  await f.stage("token.ts", "export const kind = 'word';\n");
   const stopped = await prepareSyncPush({ ...f.options, message: "Add token type" });
   assert.equal(stopped.status, "not-applied", JSON.stringify(stopped));
   assert.deepEqual(stopped.sensitive_paths, ["token.ts"]);
@@ -64,14 +65,14 @@ test("sync push can restart preparation after consent for the displayed sensitiv
 });
 
 test("sync push prepare cancel retains work and releases its claim", async (t) => {
-  const f = await fixture(t); await f.write("own.txt", "pending\n"); const p = await prepareSyncPush({ ...f.options, message: "Work" }); const options = await draft(f, p);
+  const f = await fixture(t); await f.stage("own.txt", "pending\n"); const p = await prepareSyncPush({ ...f.options, message: "Work" }); const options = await draft(f, p);
   const r = await prepareSyncPush({ repo: f.repo, cancel: p.operation_id, apply: true }); assert.equal(r.status, "cancelled"); assert.equal(f.git(["rev-parse", "HEAD"]), p.head);
   assert.equal((await applySyncPush(options)).status, "not-applied");
   const next = await prepareSyncPush(f.options); assert.equal(next.status, "prepared", JSON.stringify(next)); assert.equal(next.commit.status, "skipped");
 });
 
 for (const configuration of ["multiple", "different", "mirror"]) test(`sync push refuses ${configuration} destinations before commit`, async (t) => {
-  const f = await fixture(t); await f.write("own.txt", "pending\n");
+  const f = await fixture(t); await f.stage("own.txt", "pending\n");
   if (configuration === "multiple") { f.git(["remote", "set-url", "--add", "--push", "origin", f.remote]); f.git(["remote", "set-url", "--add", "--push", "origin", f.remote]); }
   if (configuration === "different") f.git(["remote", "set-url", "--push", "origin", path.join(f.directory, "different.git")]);
   if (configuration === "mirror") f.git(["config", "remote.origin.mirror", "true"]);
@@ -85,7 +86,7 @@ test("sync push checks URL again inside the delegate before backup/reset", async
 });
 
 test("sync push frozen branch stops before commit", async (t) => {
-  const f = await fixture(t); await f.write("own.txt", "pending\n"); const before = f.git(["rev-parse", "HEAD"]);
+  const f = await fixture(t); await f.stage("own.txt", "pending\n"); const before = f.git(["rev-parse", "HEAD"]);
   f.git(["branch", "-m", `${f.git(["branch", "--show-current"])}-done`]);
   const done = await prepareSyncPush(f.options);
   assert.equal(done.status, "not-applied");
@@ -94,7 +95,7 @@ test("sync push frozen branch stops before commit", async (t) => {
 });
 
 test("sync push continues on Linux through preparation and publication with a notice", async (t) => {
-  const f = await fixture(t); await f.write("own.txt", "pending\n");
+  const f = await fixture(t); await f.stage("own.txt", "pending\n");
   const prepared = await prepareSyncPush(f.options, { platform: "linux" });
   assert.equal(prepared.status, "prepared", JSON.stringify(prepared));
   assert.ok(prepared.warnings.some((warning) => warning.includes("linux")));
@@ -105,7 +106,7 @@ test("sync push continues on Linux through preparation and publication with a no
 });
 
 test("sync push refuses an unfetchable publication branch before ordinary commit", async (t) => {
-  const f = await fixture(t); await f.write("own.txt", "pending\n");
+  const f = await fixture(t); await f.stage("own.txt", "pending\n");
   f.git(["config", "remote.origin.fetch", "+refs/heads/devel:refs/remotes/origin/devel"]);
   const before = await snapshot(await context(f.repo));
   const result = await prepareSyncPush(f.options);
@@ -114,7 +115,7 @@ test("sync push refuses an unfetchable publication branch before ordinary commit
 });
 
 test("sync push publishes through configured base and work-branch fetch mappings", async (t) => {
-  const f = await fixture(t); await f.write("own.txt", "pending\n");
+  const f = await fixture(t); await f.stage("own.txt", "pending\n");
   f.git(["config", "remote.origin.fetch", "+refs/heads/devel:refs/remotes/origin/devel"]);
   f.git(["config", "--add", "remote.origin.fetch", "+refs/heads/devel-tiga*:refs/remotes/origin/devel-tiga*"]);
   const prepared = await prepareSyncPush({ ...f.options, message: "Publish configured work branch" });
@@ -126,7 +127,7 @@ test("sync push publishes through configured base and work-branch fetch mappings
 
 test("sync push preserves a branch created between absence check and push", async (t) => {
   const f = await fixture(t);
-  await f.write("own.txt", "work\n");
+  await f.stage("own.txt", "work\n");
   const prepared = await prepareSyncPush(f.options);
   const applyOptions = await draft(f, prepared);
   const branch = f.git(["branch", "--show-current"]);
@@ -186,7 +187,7 @@ test("sync push no-op skips publication checks and completion collisions", async
 
 test("sync push fetch timeout before commit preserves the original worktree and index", async (t) => {
   const f = await fixture(t);
-  await f.write("own.txt", "uncommitted\n");
+  await f.stage("own.txt", "uncommitted\n");
   const before = await snapshot(await context(f.repo));
   const timeoutGit = (cwd, args, options) => args[0] === "fetch"
     ? syncGit(cwd, args, { ...options, spawn: () => ({ status: null, signal: "SIGTERM", stdout: Buffer.alloc(0), stderr: Buffer.alloc(0), error: { code: "ETIMEDOUT" } }) })

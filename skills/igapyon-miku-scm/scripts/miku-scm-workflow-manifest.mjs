@@ -245,7 +245,7 @@ const WORKFLOW_DEFINITIONS = [
   },
   {
     id: "repository.sync.push.prepare",
-    contract_version: 7,
+    contract_version: 8,
     triggers: ["miku-scm sync push", "sync push"],
     required_parameters: ["repository", "explicit_sync_push_request"],
     mutation_level: "local",
@@ -267,7 +267,7 @@ const WORKFLOW_DEFINITIONS = [
   },
   {
     id: "repository.sync.push.apply",
-    contract_version: 5,
+    contract_version: 6,
     triggers: ["Prepared sync push execution only"],
     required_parameters: ["repository", "operation", "plan_digest", "draft_digest"],
     mutation_level: "remote",

@@ -109,8 +109,9 @@ export async function runRecommitPush(options, dependencies = {}) {
   const recommit = dependencies.recommit ?? runRecommit;
   const publish = dependencies.publish ?? runPublish;
   const publishExecute = dependencies.publishExecute ?? executePublish;
-  const recommitDependencies = { ...dependencies.recommitDependencies, platform, validateSyncSnapshot: dependencies.validateSyncRecommit };
-  const publishDependencies = { ...dependencies.publishDependencies, platform, validateSyncSnapshot: dependencies.validateSyncSnapshot };
+  const allowUnstaged = dependencies.allowUnstaged === true;
+  const recommitDependencies = { ...dependencies.recommitDependencies, platform, allowUnstaged, validateSyncSnapshot: dependencies.validateSyncRecommit };
+  const publishDependencies = { ...dependencies.publishDependencies, platform, allowUnstaged, validateSyncSnapshot: dependencies.validateSyncSnapshot };
 
   const warnings = platformWarnings(platform);
 
