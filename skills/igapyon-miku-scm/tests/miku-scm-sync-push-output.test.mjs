@@ -47,7 +47,7 @@ for (const format of ["human", "json"]) test(`sync push ${format} CLI retrieves 
   // The caller can differ from --repo; an absolute result path must stay usable.
   const caller = path.join(f.directory, "CLI caller with spaces");
   await mkdir(caller);
-  await f.write("own.txt", "requested work\n");
+  await f.stage("own.txt", "requested work\n");
   const base = f.git(["rev-parse", "HEAD"]);
   const branch = f.git(["branch", "--show-current"]);
   const prepareArgs = ["--repo", f.repo, "--base", "devel", "--message", "Implement requested work", "--apply"];

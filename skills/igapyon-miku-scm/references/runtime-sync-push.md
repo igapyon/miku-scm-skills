@@ -5,8 +5,9 @@ the complete bounded sequence below; do not ask between successful steps.
 For `*-done` or `rescue/done/*`, follow the
 [frozen branch procedure](runtime-done-recovery.md) before preparing a push.
 
-1. Run `repository.sync.push.prepare --apply`. It may commit all ordinary
-   non-ignored staged, unstaged and untracked work in the target worktree.
+1. Run `repository.sync.push.prepare --apply`. It commits only staged changes.
+   Leave unstaged changes and untracked files in the worktree unless the user
+   separately asks to stage them.
    Sensitive paths require a separate explicit path-by-path consent. Only
    show the returned paths, wait for consent, and pass one
    `--allow-sensitive-path` per agreed path when preparing again. A frozen
@@ -22,7 +23,7 @@ For `*-done` or `rescue/done/*`, follow the
    and plan digest. It returns the verified draft byte digest and the complete
    `repository.sync.push.apply` argument array. Do not edit or substitute paths.
 4. Execute exactly that workflow and argument array once. Apply rechecks the
-   plan, draft, base, worktree and publication state before backup/reset. After
+   plan, draft, base, index and publication state before backup/reset. After
    the push and remote verification succeed, it saves Git completion and then
    creates or verifies one Draft PR from the saved title and body.
 

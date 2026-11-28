@@ -120,6 +120,7 @@ test("next-work skips the name reserved by the frozen branch and can prepare a p
   assert.equal(pulled.final_branch, "devel-tiga1026aab");
   assert.equal(f.git(["rev-parse", `refs/heads/${frozen}`]), f.pull.head.sha);
   assert.equal(await f.read("carry.txt"), "next work\n");
+  f.git(["add", "--", "carry.txt"]);
   const pushed = await prepareSyncPush(f.options);
   assert.equal(pushed.status, "prepared", JSON.stringify(pushed));
 });

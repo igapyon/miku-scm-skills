@@ -300,7 +300,7 @@ export const WORKFLOW_CLI_CONTRACTS = Object.freeze({
     { network_access: "Git fetch; fixed GitHub PR reads only for -done", authentication: "existing Git authentication; gh or anonymous PR reads, with human confirmation when reads are unavailable", operational_artifacts: ["workplace/miku-scm/sync"], notes: ["Git 2.45+; no remote writes. Branch-base provenance is required for divergent replay."] },
   ),
   "repository.sync.push.prepare": contract(
-    "Prepare sync push and automatically continue verified pending work for the current repository, branch and remote.",
+    "Prepare sync push from staged changes and existing work-branch commits.",
     [repoPath, option("--remote", "<name>", "Selected Git remote.", { default: "origin" }), option("--base", "<branch>", "Shared base branch."), option("--message", "<commit-message>", "Concise ordinary commit title; existing deterministic fallback applies when omitted."),
       option("--allow-sensitive-path", "<reviewed-path>", "Include this potentially sensitive path only after explicit user consent.", { repeatable: true }),
       option("--resume", "<operation-id>", "Return the same prepared evidence without committing again."), option("--cancel", "<operation-id>", "Revoke an unapplied prepared push while retaining all work."),

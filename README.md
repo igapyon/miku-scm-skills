@@ -28,7 +28,7 @@ Pull to bring in shared changes, make your changes, then push to send your work.
 
 One `miku-scm sync push` request connects these steps:
 
-1. Commit ordinary non-ignored changes if the worktree is dirty, running the supported repository-declared checks.
+1. Commit staged changes, if any, running the supported repository-declared checks.
 2. Draft a PR title and body from the complete base-to-HEAD change range.
 3. Create a backup branch and consolidate the work into a commit using that PR text as its message.
 4. Push to the work branch after checking the expected remote state, verify the result, and mark the local branch with `-done`.
@@ -36,7 +36,7 @@ One `miku-scm sync push` request connects these steps:
 
 The helper creates a Draft PR after it verifies the push, when `gh` is installed and can access the repository. If `gh` is not on PATH, push still completes and the result includes the saved draft path and manual compare URL. You review and merge the PR in GitHub. After merging, ask `miku-scm sync pull` again: it checks the merged PR and updated base before creating the next work branch. If PR creation has an uncertain result, resume only its saved operation with `repository.sync.push.pr.resume`; it will reconcile by reading and will not create a duplicate PR.
 
-`sync push` includes **all ordinary non-ignored staged, unstaged, and untracked changes**, including work outside the latest request. Potentially sensitive paths require separate consent. If the shared base has advanced, it stops and asks for `sync pull`; it does not silently pull or increment a version. With nothing to publish, it returns `up-to-date`.
+`sync push` publishes your existing work-branch commits plus the changes you staged with `git add`. Unstaged changes and untracked files stay in the worktree. Potentially sensitive staged paths require separate consent. If the shared base has advanced, it stops and asks for `sync pull`; it does not silently pull or increment a version. With nothing to publish, it returns `up-to-date`.
 
 ## Why use it?
 
@@ -122,7 +122,7 @@ pullで共有された変更を取り込み、作業を加えたらpushで送る
 
 1回の `miku-scm sync push` の依頼で、次の処理をつなげて実行します。
 
-1. 未コミットの変更があれば、ignore対象を除く通常の変更をコミットします。その際、リポジトリが定義した対応するチェックも実行します。
+1. ステージ済みの変更があれば、リポジトリが定義した対応するチェックを実行してコミットします。
 2. ベースからHEADまでの変更全体をもとに、PRのタイトルと本文を作成します。
 3. バックアップブランチを作り、PR文面をコミットメッセージに使って変更を1つのコミットにまとめます。
 4. リモートの状態が想定どおりか確認して作業ブランチへpushし、結果を確認して、ローカルのブランチ名に `-done` を付けます。
@@ -130,7 +130,7 @@ pullで共有された変更を取り込み、作業を加えたらpushで送る
 
 pushの確認後、`gh` がインストールされ、リポジトリにアクセスできる場合は、ヘルパーがDraft PRを作成します。`gh` がPATHにない場合もpushは完了し、保存した文面のパスと手動作成用の比較URLを返します。利用者はGitHub上でPRをレビューしてマージします。マージ後にもう一度 `miku-scm sync pull` と依頼すると、マージ済みのPRと更新されたベースを確認してから、次の作業ブランチを作成します。PR作成結果が不明な場合は、`repository.sync.push.pr.resume` で同じ操作の照合だけを再開します。この再開では重複するPRを作成しません。
 
-`sync push` は、最新の依頼以外の作業も含め、**ignore対象を除く通常の変更を、ステージ済み・未ステージ・未追跡のすべてについて対象にします**。機密情報を含む可能性があるパスには、別途同意が必要です。共有ベースブランチが進んでいる場合は停止して `sync pull` を案内し、暗黙のpullやバージョン更新は行いません。pushする変更がなければ `up-to-date` を返します。
+`sync push` は、作業ブランチのコミット済みの変更と、`git add` でステージした変更を公開します。未ステージの変更や未追跡ファイルは作業ツリーに残ります。機密情報を含む可能性があるステージ済みのパスには、別途同意が必要です。共有ベースブランチが進んでいる場合は停止して `sync pull` を案内し、暗黙のpullやバージョン更新は行いません。pushする変更がなければ `up-to-date` を返します。
 
 ## 使うメリット
 

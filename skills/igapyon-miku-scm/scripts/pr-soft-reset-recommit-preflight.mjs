@@ -271,6 +271,7 @@ export function runRecommit(args, dependencies = {}) {
         ? "Resolved the latest PR draft candidate matching the current branch."
         : "No PR draft candidate matching the current branch was found.";
     const dirty = hasDirtyStatus(status);
+    const allowUnstaged = dependencies.allowUnstaged === true;
     const frozen = branch.endsWith("-done");
     const blockers = [];
     if (!baseOk) blockers.push(`base was not found: ${resolvedBase.base}`);
@@ -280,7 +281,9 @@ export function runRecommit(args, dependencies = {}) {
     if (collapsedCount === 0) blockers.push(`no commits to collapse from ${resolvedBase.base} to HEAD`);
     if (!draftSafe) blockers.push("PR draft must stay inside the repository");
     if (!resolvedDraft || !draftExists) blockers.push("PR draft is unresolved or missing");
-    if (dirty && !args.allowDirty) blockers.push("working tree contains unconfirmed changes");
+    if (allowUnstaged) {
+      if (runGit(root, ["diff", "--cached", "--name-only", "-z"]).stdout) blockers.push("index contains unconfirmed changes");
+    } else if (dirty && !args.allowDirty) blockers.push("working tree contains unconfirmed changes");
 
     const common = {
       status: blockers.length === 0 ? "preflight-ok" : "not-applied",
@@ -324,7 +327,7 @@ export function runRecommit(args, dependencies = {}) {
     const applyBaseIsAncestor = runGit(root, ["merge-base", "--is-ancestor", resolvedBase.base, "HEAD"], {
       allowFailure: true,
     }).ok;
-    const applyStatus = runGit(root, ["status", "-sb"]).stdout;
+    const applyStatus = allowUnstaged ? status : runGit(root, ["status", "-sb"]).stdout;
     const applyDraftContent = readFileSync(resolvedDraftAbs);
     const applyDraftSha256 = digest(applyDraftContent);
     if (applyBranch !== branch || applyHead !== headCommit || applyBase !== baseCommit

@@ -37,7 +37,8 @@ export async function fixture(t) {
   syncGit(directory, ["clone", "--config", "core.autocrlf=false", "--config", "core.eol=lf", "--branch", "devel", remote, other]);
   configure(other);
   const git = (args, options) => syncGit(repo, args, options).out;
-  const commit = async (file, content, message = "Own work") => { await write(file, content); git(["add", "--", file]); git(["commit", "-m", message]); return git(["rev-parse", "HEAD"]); };
+  const stage = async (file, content) => { await write(file, content); git(["add", "--", file]); };
+  const commit = async (file, content, message = "Own work") => { await stage(file, content); git(["commit", "-m", message]); return git(["rev-parse", "HEAD"]); };
   const advance = async (file = "remote.txt", content = "shared\n") => { await write(file, content, other); syncGit(other, ["add", "--all"]); syncGit(other, ["commit", "-m", "Other work"]); syncGit(other, ["push", "origin", "devel"]); return syncGit(other, ["rev-parse", "HEAD"]).out; };
-  return { directory, repo, remote, other, write, git, commit, advance, read: (file) => readFile(path.join(repo, file), "utf8"), options: { repo, remote: "origin", base: "devel", apply: true } };
+  return { directory, repo, remote, other, write, git, stage, commit, advance, read: (file) => readFile(path.join(repo, file), "utf8"), options: { repo, remote: "origin", base: "devel", apply: true } };
 }

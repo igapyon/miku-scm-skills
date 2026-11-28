@@ -3,7 +3,7 @@ import { readFileSync, realpathSync } from "node:fs";
 import path from "node:path";
 import { prepareWritingEvidence } from "./miku-scm-writing-prepare.mjs";
 import { MAX_DETAIL_PATHS, readSyncPushExcerpts, SYNC_PUSH_EVIDENCE_PROFILE } from "./miku-scm-sync-push-evidence.mjs";
-import { runWorkCommit } from "./work-commit.mjs";
+import { runWorkCommit, STAGED_DIFF_ARGS } from "./work-commit.mjs";
 import { runPublish } from "./post-recommit-publish.mjs";
 import { runRecommitPush } from "./pr-recommit-push.mjs";
 import { workflowContractById } from "./miku-scm-workflow-contract-lock.mjs";
@@ -11,7 +11,7 @@ import { platformWarnings } from "./miku-scm-command-runner.mjs";
 import { assertNotDoneRescueBranch } from "./miku-scm-rescue-branch.mjs";
 import { repositoryFromRemote } from "./miku-scm-repository.mjs";
 import { completeSyncDraftPr } from "./miku-scm-sync-draft-pr.mjs";
-import { ancestor, assertIdle, assertRemote, assertSnapshot, beforeAction, branch, checkPending, checkedId, failure, fetchBase, hash, head, loadOperation, newId, newOperation, openSync, operationPath, pendingOperations, readJson, remoteState, requireFetchBranch, resolveBase, saveOperation, snapshot, writeJson } from "./miku-scm-sync-state.mjs";
+import { ancestor, assertIdle, assertRemote, beforeAction, branch, checkPending, checkedId, failure, fetchBase, hash, head, loadOperation, newId, newOperation, openSync, operationPath, pendingOperations, readJson, remoteState, requireFetchBranch, resolveBase, saveOperation, writeJson } from "./miku-scm-sync-state.mjs";
 
 export function parseArgs(mode, argv, cwd = process.cwd()) {
   const o = { repo: cwd, remote: "origin", base: "", message: "", allowSensitivePaths: [], operation: "", resume: "", cancel: "", recover: "", expectedPlanSha256: "", prDraft: "", expectedDraftSha256: "", apply: false, help: false };
@@ -96,6 +96,16 @@ async function readPlan(ctx, op) {
 }
 function pushContract() { return workflowContractById().get("repository.sync.push.apply")?.pair_sha256 ?? null; }
 
+function pushSnapshot(ctx) {
+  const staged = ctx.git(ctx.root, STAGED_DIFF_ARGS).stdout;
+  const value = { branch: branch(ctx), head: head(ctx), index_dirty: Boolean(staged), index_digest: hash(staged) };
+  return { ...value, digest: hash(value) };
+}
+
+function assertPushSnapshot(ctx, expected) {
+  if (pushSnapshot(ctx).digest !== expected.digest) throw new Error("Local branch, HEAD or index changed during sync");
+}
+
 async function pathExists(file) {
   try { await access(file); return true; }
   catch (error) { if (error.code === "ENOENT") return false; throw error; }
@@ -137,13 +147,13 @@ async function inspectRecoverablePreflightFailure(ctx, op) {
   assertRemote(ctx, op.remote, true);
   const backup = ctx.git(ctx.root, ["rev-parse", "--verify", `refs/heads/${op.backup_branch}`], { allowFailure: true });
   if (!backup.ok || backup.out !== expectedBackup) throw new Error("Retained backup does not match the prepared branch HEAD");
-  const current = await snapshot(ctx);
+  const current = pushSnapshot(ctx);
   if (current.branch !== branchName || !ancestor(ctx, op.recommitted_head, current.head)) {
     throw new Error("Current branch no longer contains the recommitted work; recovery stopped");
   }
   const remoteBranch = ctx.git(ctx.root, ["ls-remote", "--heads", op.remote.name, `refs/heads/${branchName}`]);
   if (remoteBranch.out.trim()) throw new Error("Remote work branch now exists; publication state needs manual inspection");
-  await assertSnapshot(ctx, current);
+  assertPushSnapshot(ctx, current);
   return {
     ...(failedPath ? { failure_path: failedPath } : {}),
     branch: branchName,
@@ -209,7 +219,7 @@ async function continuePendingPush(ctx, options) {
       if (op.status === "prepared") {
         const plan = await readPlan(ctx, op);
         if (!plan || hash(plan) !== op.plan_sha256 || plan.operation !== op.id || plan.root !== ctx.root || plan.common !== ctx.common) throw new Error("Prepared plan integrity changed");
-        const current = await snapshot(ctx);
+        const current = pushSnapshot(ctx);
         const baseHead = ctx.git(ctx.root, ["rev-parse", "--verify", op.base.ref], { allowFailure: true }).out;
         if (current.digest === plan.snapshot.digest && plan.contract === pushContract() && baseHead === op.base_sha) {
           return { prepared: { ...await preparedResult(ctx, op), continuation: "resumed-preparation", mutation_invoked: false } };
@@ -274,7 +284,7 @@ export async function prepareSyncPush(options, dependencies = {}) {
       const plan = await readPlan(ctx, op);
       if (!plan) throw new Error("No completed evidence was saved; cancel this unapplied preparation before preparing again");
       if (plan.contract !== pushContract()) throw new Error("Prepared workflow contract changed; repeat miku-scm sync push to prepare fresh evidence");
-      await assertSnapshot(ctx, plan.snapshot);
+      assertPushSnapshot(ctx, plan.snapshot);
       if (ctx.git(ctx.root, ["rev-parse", op.base.ref]).out !== op.base_sha) throw new Error("Prepared base changed; cancel or sync pull before preparing again");
       return await preparedResult(ctx, op);
     }
@@ -288,7 +298,7 @@ export async function prepareSyncPush(options, dependencies = {}) {
     }
     await checkPending(ctx);
     await assertIdle(ctx);
-    const initial = await snapshot(ctx);
+    const initial = pushSnapshot(ctx);
     assertNotDoneRescueBranch(ctx.root, initial.branch, ctx.git);
     if (initial.branch.endsWith("-done")) throw new Error("Sync push cannot commit or publish a frozen done branch; use sync pull after merge");
     const remote = remoteState(ctx, effectiveOptions.remote, true);
@@ -296,21 +306,21 @@ export async function prepareSyncPush(options, dependencies = {}) {
     op = await newOperation(ctx, "push", id, initial, remote, base, null);
     if (continuation) op.continuation = continuation;
     op.base_sha = fetchBase(ctx, remote, base);
-    await assertSnapshot(ctx, initial);
+    assertPushSnapshot(ctx, initial);
     if (!ancestor(ctx, op.base_sha, initial.head)) {
       op.status = "needs-sync-pull";
       op.commit = { status: "skipped" };
       await saveOperation(ctx, op);
       return { status: "not-applied", stage: "base", reason: "Base advanced; run sync pull before sync push", operation_id: id, publication_state: "not-started", next_command: "miku-scm sync pull", next_action: "Run miku-scm sync pull, then repeat miku-scm sync push. Local work is retained.", mutation_invoked: false };
     }
-    if (!initial.dirty && initial.head === op.base_sha) {
+    if (!initial.index_dirty && initial.head === op.base_sha) {
       op.commit = { status: "skipped" };
       op.status = "completed";
       op.mutation_invoked = false;
       await saveOperation(ctx, op);
       return { status: "up-to-date", warnings: ctx.warnings, commit: op.commit, operation_id: op.id, head: initial.head, mutation_invoked: false };
     }
-    if (initial.dirty || initial.head !== op.base_sha) requireFetchBranch(ctx, remote, initial.branch);
+    requireFetchBranch(ctx, remote, initial.branch);
     // Publication blockers that are knowable now must precede an ordinary commit.
     if (ctx.git(ctx.root, ["show-ref", "--verify", "--quiet", `refs/heads/${initial.branch}-done`], { allowFailure: true }).ok) throw new Error("The local completion branch already exists");
     const preflight = await (dependencies.publish ?? runPublish)({ repo: ctx.root, remote: remote.name, expectedHead: initial.head, apply: false }, { ...dependencies.publishDependencies, allowDirtyPreflight: true });
@@ -319,11 +329,15 @@ export async function prepareSyncPush(options, dependencies = {}) {
       throw new Error("Remote work branch appeared during recovery; no commit was made and publication needs review");
     }
     op.commit = { status: "skipped" };
-    if (initial.dirty) {
+    if (initial.index_dirty) {
       await beforeAction(ctx, op, "work-commit");
       assertRemote(ctx, remote, true);
-      await assertSnapshot(ctx, initial);
-      const committed = await (dependencies.workCommit ?? runWorkCommit)({ repo: ctx.root, message: effectiveOptions.message ?? "", allowSensitivePaths: effectiveOptions.allowSensitivePaths ?? [], apply: true }, dependencies.workCommitDependencies);
+      assertPushSnapshot(ctx, initial);
+      const committed = await (dependencies.workCommit ?? runWorkCommit)({
+        repo: ctx.root, message: effectiveOptions.message ?? "",
+        allowSensitivePaths: effectiveOptions.allowSensitivePaths ?? [],
+        stagedOnly: true, expectedIndexDigest: initial.index_digest, apply: true,
+      }, dependencies.workCommitDependencies);
       op.commit = { status: committed.status === "committed" ? "created" : committed.status, result: committed };
       op.mutation_invoked = committed.mutation_invoked;
       await saveOperation(ctx, op);
@@ -336,8 +350,9 @@ export async function prepareSyncPush(options, dependencies = {}) {
           ...(retryable ? { next_command: "miku-scm sync push", next_action: "Resolve the reported check problem, then repeat miku-scm sync push. Current work and the index are retained." } : {}) };
       }
     }
-    const current = await snapshot(ctx);
-    if (current.dirty || current.branch !== initial.branch || !ancestor(ctx, op.base_sha, current.head)) throw new Error("Commit postcondition did not preserve a clean work branch on the selected base");
+    const current = pushSnapshot(ctx);
+    const preparedHead = op.commit.result?.head ?? initial.head;
+    if (current.index_dirty || current.branch !== initial.branch || current.head !== preparedHead || !ancestor(ctx, op.base_sha, current.head)) throw new Error("Commit postcondition did not preserve the prepared branch, HEAD or index");
     assertRemote(ctx, remote, true);
     if (ctx.git(ctx.root, ["rev-parse", base.ref]).out !== op.base_sha) throw new Error("Base changed during commit; run sync pull");
     if (current.head === op.base_sha) {
@@ -351,7 +366,7 @@ export async function prepareSyncPush(options, dependencies = {}) {
     // Fresh preparations must not overwrite a draft retained from the same minute.
     const evidence = { ...evidenceFields, suggested_draft_path: evidenceFields.suggested_draft_path.replace(/\.md$/, `-${id}.md`) };
     evidence.evidence_sha256 = hash(evidence);
-    await assertSnapshot(ctx, current);
+    assertPushSnapshot(ctx, current);
     const plan = { schema: op.schema, operation: id, root: ctx.root, common: ctx.common, remote, base, base_sha: op.base_sha, snapshot: current, evidence, draft_path: evidence.suggested_draft_path, contract: pushContract(), publication_expectation: preflight.remote_branch };
     op.plan_sha256 = hash(plan);
     op.status = "prepared";
@@ -440,7 +455,7 @@ export async function applySyncPush(options, dependencies = {}) {
   let plan;
   let attemptOwned = false;
   const retainPreparation = async (reason) => {
-    if (op.recommitted_head || op.backup_branch || (await snapshot(ctx)).digest !== plan.snapshot.digest) return false;
+    if (op.recommitted_head || op.backup_branch || pushSnapshot(ctx).digest !== plan.snapshot.digest) return false;
     op.last_apply_attempt = { ...op.attempt, error: reason, push_started: false };
     op.apply_started = false;
     op.status = "prepared";
@@ -460,7 +475,7 @@ export async function applySyncPush(options, dependencies = {}) {
     const checkDraft = async () => { if (hash(await draftBytes(ctx, options.prDraft)) !== options.expectedDraftSha256) throw new Error("PR draft SHA-256 changed"); };
     await assertIdle(ctx);
     assertRemote(ctx, plan.remote, true);
-    await assertSnapshot(ctx, plan.snapshot);
+    assertPushSnapshot(ctx, plan.snapshot);
     await checkDraft();
     const base = fetchBase(ctx, plan.remote, plan.base);
     if (base !== plan.base_sha) {
@@ -469,6 +484,7 @@ export async function applySyncPush(options, dependencies = {}) {
       return { status: "not-applied", stage: "base", reason: "Base advanced after preparation; run sync pull and prepare fresh PR evidence", operation_id: op.id, commit: op.commit, publication_state: "not-started", next_command: "miku-scm sync pull", next_action: "Run miku-scm sync pull, then repeat miku-scm sync push. The local commit is retained.", mutation_invoked: false };
     }
     let expectedHead = plan.snapshot.head;
+    const expectedTree = ctx.git(ctx.root, ["rev-parse", `${expectedHead}^{tree}`]).out;
     const validateSyncRecommit = (event) => {
       const hook = dependencies.beforeCheckpoint?.(event.phase, ctx, op);
       if (hook?.then) throw new Error("Recommit checkpoint must be synchronous");
@@ -476,7 +492,8 @@ export async function applySyncPush(options, dependencies = {}) {
       const file = realpathSync(path.resolve(ctx.root, options.prDraft));
       const allowed = realpathSync(path.join(ctx.root, "workplace"));
       if (!file.startsWith(`${allowed}${path.sep}`) || hash(readFileSync(file)) !== options.expectedDraftSha256) throw new Error("PR draft identity or SHA-256 changed before reset");
-      if (ctx.git(ctx.root, ["rev-parse", plan.base.ref]).out !== plan.base_sha || branch(ctx) !== plan.snapshot.branch || head(ctx) !== expectedHead || ctx.git(ctx.root, ["status", "--porcelain"]).out) throw new Error("Prepared state changed before backup/reset");
+      if (ctx.git(ctx.root, ["rev-parse", plan.base.ref]).out !== plan.base_sha) throw new Error("Prepared base changed before backup/reset");
+      assertPushSnapshot(ctx, plan.snapshot);
     };
     const validateSyncSnapshot = async (event) => {
       await dependencies.beforeCheckpoint?.(event.phase, ctx, op);
@@ -488,15 +505,23 @@ export async function applySyncPush(options, dependencies = {}) {
         op.recommitted_head = event.head;
         op.backup_branch = event.backup;
         await saveOperation(ctx, op);
+        if (ctx.git(ctx.root, ["rev-parse", `${expectedHead}^{tree}`]).out !== expectedTree) throw new Error("Recommitted tree differs from the prepared tree");
       }
-      if (branch(ctx) !== plan.snapshot.branch || head(ctx) !== expectedHead || (await snapshot(ctx)).dirty) throw new Error("Prepared branch, HEAD or clean state changed inside publication");
+      const current = pushSnapshot(ctx);
+      if (current.branch !== plan.snapshot.branch || current.head !== expectedHead || current.index_dirty) throw new Error("Prepared branch, HEAD or index changed inside publication");
     };
     await validateSyncSnapshot({ phase: "pre-apply" });
     op.apply_started = true;
     attemptOwned = true;
     op.status = "applying";
     await beforeAction(ctx, op, "recommit-push");
-    const delegate = await (dependencies.recommitPush ?? runRecommitPush)({ repo: ctx.root, remote: plan.remote.name, base: plan.base.ref, prDraft: options.prDraft, apply: true }, { ...dependencies.recommitPushDependencies, publishDependencies: { ...dependencies.recommitPushDependencies?.publishDependencies, deferPrHandoff: true }, platform, validateSyncSnapshot, validateSyncRecommit, expectedPublication: plan.publication_expectation });
+    const delegate = await (dependencies.recommitPush ?? runRecommitPush)({
+      repo: ctx.root, remote: plan.remote.name, base: plan.base.ref, prDraft: options.prDraft, apply: true,
+    }, {
+      ...dependencies.recommitPushDependencies,
+      publishDependencies: { ...dependencies.recommitPushDependencies?.publishDependencies, deferPrHandoff: true },
+      platform, allowUnstaged: true, validateSyncSnapshot, validateSyncRecommit, expectedPublication: plan.publication_expectation,
+    });
     op.delegate = delegate;
     if (delegate.mutation_invoked === false && delegate.status !== "published" && await retainPreparation(delegate.reason ?? "Publication stopped before recommit")) {
       return { ...delegate, status: "not-applied", operation_id: op.id, commit: op.commit, publication_state: "not-started", next_command: "miku-scm sync push", next_action: "Resolve the reported preflight problem, then repeat miku-scm sync push. The preparation is retained.", mutation_invoked: false };

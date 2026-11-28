@@ -246,13 +246,13 @@ export const WORKFLOW_CONTRACT_LOCK = Object.freeze([
   {
     "workflow": "repository.sync.push.prepare",
     "contract_id": "repository.sync.push.prepare",
-    "contract_version": 7,
+    "contract_version": 8,
     "runner_entry": "sync-push.mjs",
     "contract_spec": "sync-push.md",
     "contract_test": "sync-push.test.mjs",
-    "runner_sha256": "a04537d0bc93a90c724d78ed3a5543f761d8cf57bc3d8295ac11bd2f3c626aca",
-    "spec_sha256": "21da73ccf6807671a0b658d01a54d76f86cf521ca6c926c265d92e83f561c204",
-    "pair_sha256": "cd0e5ff10ed103291e1ac14bdca834e65338c9e5a48e622392763ae90f1ec3e3"
+    "runner_sha256": "3428c90518b2858367fe2a20619608b1c0dddb09e22a5863a30bb69058dba45f",
+    "spec_sha256": "99f7196b4ddb74d541751e79d0ce894181cb895d10507b9657ae9a4768246feb",
+    "pair_sha256": "1d88fe3375319df0569557e887b4f5411e21cbd9f3646817a91ba824b03cf076"
   },
   {
     "workflow": "repository.sync.push.draft.prepare",
@@ -261,20 +261,20 @@ export const WORKFLOW_CONTRACT_LOCK = Object.freeze([
     "runner_entry": "sync-push.mjs",
     "contract_spec": "sync-push.md",
     "contract_test": "sync-push.test.mjs",
-    "runner_sha256": "a04537d0bc93a90c724d78ed3a5543f761d8cf57bc3d8295ac11bd2f3c626aca",
-    "spec_sha256": "21da73ccf6807671a0b658d01a54d76f86cf521ca6c926c265d92e83f561c204",
-    "pair_sha256": "aab411d40beb5f4efd5b1624464a96947d87cefef728d3d2e1761908e355aa91"
+    "runner_sha256": "3428c90518b2858367fe2a20619608b1c0dddb09e22a5863a30bb69058dba45f",
+    "spec_sha256": "99f7196b4ddb74d541751e79d0ce894181cb895d10507b9657ae9a4768246feb",
+    "pair_sha256": "07622dd82b3c661a492301c0617678a39436eee6637866b42382f0e5fbe92ada"
   },
   {
     "workflow": "repository.sync.push.apply",
     "contract_id": "repository.sync.push.apply",
-    "contract_version": 5,
+    "contract_version": 6,
     "runner_entry": "sync-push.mjs",
     "contract_spec": "sync-push.md",
     "contract_test": "miku-scm-sync-draft-pr.test.mjs",
-    "runner_sha256": "a04537d0bc93a90c724d78ed3a5543f761d8cf57bc3d8295ac11bd2f3c626aca",
-    "spec_sha256": "21da73ccf6807671a0b658d01a54d76f86cf521ca6c926c265d92e83f561c204",
-    "pair_sha256": "08fd58e1354d7915251a2d14dd1ee5f8866f155125d25254b81ab6eeab592e0b"
+    "runner_sha256": "3428c90518b2858367fe2a20619608b1c0dddb09e22a5863a30bb69058dba45f",
+    "spec_sha256": "99f7196b4ddb74d541751e79d0ce894181cb895d10507b9657ae9a4768246feb",
+    "pair_sha256": "eabaed4beaf1845629911c58bc4436dbef71a43b759f03340eb99c710aafd07b"
   },
   {
     "workflow": "repository.sync.push.pr.resume",
@@ -283,9 +283,9 @@ export const WORKFLOW_CONTRACT_LOCK = Object.freeze([
     "runner_entry": "sync-push.mjs",
     "contract_spec": "sync-push.md",
     "contract_test": "miku-scm-sync-draft-pr.test.mjs",
-    "runner_sha256": "a04537d0bc93a90c724d78ed3a5543f761d8cf57bc3d8295ac11bd2f3c626aca",
-    "spec_sha256": "21da73ccf6807671a0b658d01a54d76f86cf521ca6c926c265d92e83f561c204",
-    "pair_sha256": "42f59f19dda9a4df4c655a52c15c1b89a61a63ba37143ad9fe5cf301b54c71a1"
+    "runner_sha256": "3428c90518b2858367fe2a20619608b1c0dddb09e22a5863a30bb69058dba45f",
+    "spec_sha256": "99f7196b4ddb74d541751e79d0ce894181cb895d10507b9657ae9a4768246feb",
+    "pair_sha256": "e57444b570881e73fff41dbad5134d237dab4d9340f12dcf901894170728f477"
   },
   {
     "workflow": "repository.sync.push.evidence.read",
@@ -294,9 +294,9 @@ export const WORKFLOW_CONTRACT_LOCK = Object.freeze([
     "runner_entry": "sync-push.mjs",
     "contract_spec": "sync-push.md",
     "contract_test": "sync-push.test.mjs",
-    "runner_sha256": "a04537d0bc93a90c724d78ed3a5543f761d8cf57bc3d8295ac11bd2f3c626aca",
-    "spec_sha256": "21da73ccf6807671a0b658d01a54d76f86cf521ca6c926c265d92e83f561c204",
-    "pair_sha256": "15ee19afb98f3875fc3e1bb68dfa161fa836dd827f42b827132057ffade397d0"
+    "runner_sha256": "3428c90518b2858367fe2a20619608b1c0dddb09e22a5863a30bb69058dba45f",
+    "spec_sha256": "99f7196b4ddb74d541751e79d0ce894181cb895d10507b9657ae9a4768246feb",
+    "pair_sha256": "bc3ff0db6cd07f350d98b60b9b5e5c82ea593e5cff463feb92c67801eeed5ebb"
   },
   {
     "workflow": "repository.post-merge.next-work",
@@ -327,9 +327,9 @@ export const WORKFLOW_CONTRACT_LOCK = Object.freeze([
     "runner_entry": "work-commit.mjs",
     "contract_spec": "work-commit.md",
     "contract_test": "work-commit.test.mjs",
-    "runner_sha256": "98f6ff2ee7510ac1fb0a43393856d70a41f50a1e3f31c010042978a4bd630b25",
+    "runner_sha256": "04d79d42dc67222ae9b65c98e3cd622b7700b6ecac439cab7ec67611446b67cc",
     "spec_sha256": "00fb8694928feaee27e613c8bf392162e5b35b2b2f506e522e7c271d11ead5ab",
-    "pair_sha256": "9cb8fe000361b99519fdc4a659dc5ac7bdace915ca2712d230d1461fdc51e7ef"
+    "pair_sha256": "ad55e2b817cf821ebdac82c926326b50b0ecd9e1138d6c033b001de4509c18eb"
   },
   {
     "workflow": "pr.publish.preflight",
@@ -338,9 +338,9 @@ export const WORKFLOW_CONTRACT_LOCK = Object.freeze([
     "runner_entry": "post-recommit-publish.mjs",
     "contract_spec": "github-post-recommit-publish.md",
     "contract_test": "post-recommit-publish.test.mjs",
-    "runner_sha256": "d213749c38c422191f6081314bccf9a6746b308fec0bfe6157fe04b0ab21a26d",
+    "runner_sha256": "41420f4d67c330ce47d4f00020ba8f36fec0b163d0c0aa485aa51c8252558c38",
     "spec_sha256": "cffcfc37da7511ae5f26fadc00cc156297d588d74d3e7e5a513d50d16f4a6b5b",
-    "pair_sha256": "0686fd0cc965a224b0c0e5bf76a814f37a9920b604a3c4ccfd54fa96f3fa0a61"
+    "pair_sha256": "65389759076cba5a2dea0188c2c7e42c061b4b44aadd8728e64479d95e153ae8"
   },
   {
     "workflow": "pr.publish.apply",
@@ -349,9 +349,9 @@ export const WORKFLOW_CONTRACT_LOCK = Object.freeze([
     "runner_entry": "post-recommit-publish.mjs",
     "contract_spec": "github-post-recommit-publish.md",
     "contract_test": "post-recommit-publish.test.mjs",
-    "runner_sha256": "d213749c38c422191f6081314bccf9a6746b308fec0bfe6157fe04b0ab21a26d",
+    "runner_sha256": "41420f4d67c330ce47d4f00020ba8f36fec0b163d0c0aa485aa51c8252558c38",
     "spec_sha256": "cffcfc37da7511ae5f26fadc00cc156297d588d74d3e7e5a513d50d16f4a6b5b",
-    "pair_sha256": "d044c17a94aa107423d6a3a9b891016e1ef01a541d5cdd9b35121a7dfa89271f"
+    "pair_sha256": "221f8d94a582bc446660b316a6df6f0a9a4de7a55df719be1e956607cac79b8d"
   },
   {
     "workflow": "pr.recommit.preflight",
@@ -360,9 +360,9 @@ export const WORKFLOW_CONTRACT_LOCK = Object.freeze([
     "runner_entry": "pr-soft-reset-recommit-preflight.mjs",
     "contract_spec": "github-pr-soft-reset-recommit.md",
     "contract_test": "miku-scm-recommit.test.mjs",
-    "runner_sha256": "cf13aac5e394270538b6d0a9545b4f744b7ec243f52058769fcb0ec1de3d435e",
+    "runner_sha256": "3e957e9c2b9e11c6ab61af0dc326919f96fd97be0d4fdcd6d6bdeca4a57a464f",
     "spec_sha256": "21473236510db7422b8869cab163de171c0deddb7e009972340a2f73cfa51817",
-    "pair_sha256": "df014b94ebbc9e7688d6fed680260867d111c2dfb43e8fbee76088edf63d4c3c"
+    "pair_sha256": "d81a98f28b9c78d6daf9fc625a0e10eb0bc5ffb310a599172913bb46f6e41061"
   },
   {
     "workflow": "pr.recommit.apply",
@@ -371,9 +371,9 @@ export const WORKFLOW_CONTRACT_LOCK = Object.freeze([
     "runner_entry": "pr-soft-reset-recommit-preflight.mjs",
     "contract_spec": "github-pr-soft-reset-recommit.md",
     "contract_test": "miku-scm-recommit.test.mjs",
-    "runner_sha256": "cf13aac5e394270538b6d0a9545b4f744b7ec243f52058769fcb0ec1de3d435e",
+    "runner_sha256": "3e957e9c2b9e11c6ab61af0dc326919f96fd97be0d4fdcd6d6bdeca4a57a464f",
     "spec_sha256": "21473236510db7422b8869cab163de171c0deddb7e009972340a2f73cfa51817",
-    "pair_sha256": "0ae4d72fb52391987a389503251875bfcc8d61010111ce02dfd8ca0424dc710b"
+    "pair_sha256": "86c6cf410de931bac9482a541d37a5a78bd2efac00c6bdad290531b8d102769c"
   },
   {
     "workflow": "pr.recommit.push",
@@ -382,9 +382,9 @@ export const WORKFLOW_CONTRACT_LOCK = Object.freeze([
     "runner_entry": "pr-recommit-push.mjs",
     "contract_spec": "github-pr-recommit-push.md",
     "contract_test": "pr-recommit-push.test.mjs",
-    "runner_sha256": "0b813584f2885407a6423772b9d2bb9a1bb2fa8e1774683da44bd519c8b2a590",
+    "runner_sha256": "ade124b07f34a19dd066ca2cdcad5964625812938673ead43370979e78d195ce",
     "spec_sha256": "ea8a6381a5c738719470664cef1cb31ff39f3cd24dbb013f85c3fee28313a22a",
-    "pair_sha256": "1ed65fb6fced892a5fd8deb5c4bee51a3c9f94c792347ef898c0a5a1ef91da13"
+    "pair_sha256": "401ee8c9834f0d12a849ad6ebaac5bc4d432a0bca4756a71ef9fc6b91e0ba2f7"
   },
   {
     "workflow": "version.status",

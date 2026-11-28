@@ -109,7 +109,7 @@ See [work-commit.md](work-commit.md).
 
 Sync keeps mechanical operations in the runner. `repository.sync.pull`
 preserves local work and queries the exact PR merge state only on `-done`.
-`repository.sync.push.prepare` commits only if dirty and returns immutable
+`repository.sync.push.prepare` commits staged changes when present and returns immutable
 PR evidence; the Agent writes once, then `repository.sync.push.apply`
 consumes the plan/draft digests and shares the existing recommit/publication
 core. Prepared operations release execution locks. Repeating sync push safely

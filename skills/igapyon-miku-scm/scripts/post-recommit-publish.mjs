@@ -388,14 +388,15 @@ async function runPublication(options, dependencies = {}) {
   assertUnchanged("local HEAD", head, options.expectedHead);
   const remoteDigest = publicationRemoteDigest(git, root, options.remote);
   if (dependencies.expectedPublicationRemoteSha256 && remoteDigest !== dependencies.expectedPublicationRemoteSha256) throw new Error("Reviewed publication remote URLs changed; run preflight again");
+  const pendingArgs = dependencies.allowUnstaged ? ["diff", "--cached", "--name-only", "-z"] : ["status", "--porcelain"];
+  const hasPendingChanges = () => Boolean(gitText(git, root, pendingArgs));
   const assertPublicationState = (requireClean = true) => {
     if (gitText(git, root, ["branch", "--show-current"]) !== branch) throw new Error("Publication branch changed");
     assertUnchanged("local HEAD", gitText(git, root, ["rev-parse", "HEAD"]), head);
     if (publicationRemoteDigest(git, root, options.remote) !== remoteDigest) throw new Error("Publication remote URLs changed");
-    if (requireClean && gitText(git, root, ["status", "--porcelain"])) throw new Error("Working tree or index became dirty during publication");
+    if (requireClean && hasPendingChanges()) throw new Error("Working tree or index became dirty during publication");
   };
-  const statusPorcelain = gitText(git, root, ["status", "--porcelain"]);
-  if (statusPorcelain && (options.apply || !dependencies.allowDirtyPreflight)) throw new Error("Working tree or index is dirty");
+  if ((options.apply || !dependencies.allowDirtyPreflight) && hasPendingChanges()) throw new Error("Working tree or index is dirty");
 
   const doneBranch = `${branch}-done`;
   const assertCompletionBranchAvailable = () => {
@@ -449,7 +450,7 @@ async function runPublication(options, dependencies = {}) {
   const remoteHeadAfterFetch = remoteHead(git, root, options.remote, branch);
   validateRemoteExpectation(remoteHeadAfterFetch, options);
   assertUnchanged("local HEAD after fetch", gitText(git, root, ["rev-parse", "HEAD"]), head);
-  if (gitText(git, root, ["status", "--porcelain"])) {
+  if (hasPendingChanges()) {
     throw new Error("Working tree or index became dirty after fetch");
   }
 
