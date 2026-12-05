@@ -11,7 +11,7 @@ import { platformWarnings } from "./miku-scm-command-runner.mjs";
 import { assertNotDoneRescueBranch } from "./miku-scm-rescue-branch.mjs";
 import { repositoryFromRemote } from "./miku-scm-repository.mjs";
 import { completeSyncDraftPr } from "./miku-scm-sync-draft-pr.mjs";
-import { ancestor, assertIdle, assertRemote, beforeAction, branch, checkPending, checkedId, failure, fetchBase, hash, head, loadOperation, newId, newOperation, openSync, operationPath, pendingOperations, readJson, remoteState, requireFetchBranch, resolveBase, saveOperation, writeJson } from "./miku-scm-sync-state.mjs";
+import { ancestor, assertIdle, assertRemote, beforeAction, branch, checkPending, checkedId, failure, fetchBase, runAndReleaseSyncLock, hash, head, loadOperation, newId, newOperation, openSync, operationPath, pendingOperations, readJson, remoteState, requireFetchBranch, resolveBase, saveOperation, writeJson } from "./miku-scm-sync-state.mjs";
 
 export function parseArgs(mode, argv, cwd = process.cwd()) {
   const o = { repo: cwd, remote: "origin", base: "", message: "", allowSensitivePaths: [], operation: "", resume: "", cancel: "", recover: "", expectedPlanSha256: "", prDraft: "", expectedDraftSha256: "", apply: false, help: false };
@@ -243,8 +243,13 @@ async function continuePendingPush(ctx, options) {
 }
 
 export async function prepareSyncPush(options, dependencies = {}) {
-  let id = options.resume || options.cancel || options.recover || newId();
+  const id = options.resume || options.cancel || options.recover || newId();
   const { ctx, release } = await openSync(options.repo, dependencies, id, Boolean(options.resume || options.cancel || options.recover), { allowMissingInitialization: Boolean(options.cancel) });
+  return runAndReleaseSyncLock(release, () => prepareLockedPush(ctx, id, options));
+}
+
+async function prepareLockedPush(ctx, id, options) {
+  const { dependencies } = ctx;
   let op;
   let recoveryCompleted = false;
   let effectiveOptions = options;
@@ -380,7 +385,6 @@ export async function prepareSyncPush(options, dependencies = {}) {
     if (/frozen done branch/.test(error.message)) return { ...stopped, publication_state: "not-started", next_command: "miku-scm sync pull", next_action: "After merging the PR, run miku-scm sync pull to start the next work branch." };
     return stopped;
   }
-  finally { await release(); }
 }
 
 async function draftBytes(ctx, relative) {
@@ -394,7 +398,7 @@ async function draftBytes(ctx, relative) {
 
 async function withPreparedPush(options, dependencies, inspect) {
   const { ctx, release } = await openSync(options.repo, dependencies, options.operation, false, { existingStorageOnly: true });
-  try {
+  return runAndReleaseSyncLock(release, async () => {
     assertNotDoneRescueBranch(ctx.root, branch(ctx), ctx.git);
     const op = await loadOperation(ctx, options.operation);
     if (op.type !== "push" || op.status !== "prepared" || op.apply_started
@@ -405,8 +409,8 @@ async function withPreparedPush(options, dependencies, inspect) {
       throw new Error("Push plan digest, identity or workflow contract changed");
     }
     assertNotDoneRescueBranch(ctx.root, plan.snapshot.branch, ctx.git);
-    return await inspect(ctx, op, plan);
-  } finally { await release(); }
+    return inspect(ctx, op, plan);
+  });
 }
 
 export async function readSyncPushEvidence(options, dependencies = {}) {
@@ -451,6 +455,11 @@ export async function prepareSyncPushDraft(options, dependencies = {}) {
 
 export async function applySyncPush(options, dependencies = {}) {
   const { ctx, release } = await openSync(options.repo, dependencies, options.operation);
+  return runAndReleaseSyncLock(release, () => applyLockedPush(ctx, options));
+}
+
+async function applyLockedPush(ctx, options) {
+  const { dependencies } = ctx;
   let op;
   let plan;
   let attemptOwned = false;
@@ -587,11 +596,16 @@ export async function applySyncPush(options, dependencies = {}) {
     const r = await failure(ctx, op, error);
     if (error.mutationInvoked === null) { op.status = "unresolved"; await saveOperation(ctx, op); return { ...r, status: "unresolved", mutation_invoked: null, next_action: "Inspect the saved publication attempt; do not resend automatically" }; }
     return { ...r, commit: op?.commit };
-  } finally { await release(); }
+  }
 }
 
 export async function resumeSyncPushPr(options, dependencies = {}) {
   const { ctx, release } = await openSync(options.repo, dependencies, options.operation, true, { existingStorageOnly: true });
+  return runAndReleaseSyncLock(release, () => resumeLockedPushPr(ctx, options));
+}
+
+async function resumeLockedPushPr(ctx, options) {
+  const { dependencies } = ctx;
   let pushConfirmed = false;
   try {
     const op = await loadOperation(ctx, options.operation);
@@ -639,5 +653,5 @@ export async function resumeSyncPushPr(options, dependencies = {}) {
       next_action: pushConfirmed
         ? "The completed Git push remains recorded. Return to its saved -done branch and verify the operation identity before resuming PR handling."
         : "No publication receipt was confirmed for this operation ID. Inspect the saved sync state before taking further action." };
-  } finally { await release(); }
+  }
 }

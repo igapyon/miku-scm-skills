@@ -239,9 +239,9 @@ export const WORKFLOW_CONTRACT_LOCK = Object.freeze([
     "runner_entry": "sync-pull.mjs",
     "contract_spec": "sync-pull.md",
     "contract_test": "sync-pull.test.mjs",
-    "runner_sha256": "8f23586e80dab5303ba0f6fb66e48601530c9cb6e45a5a310cb8bc16d94dc958",
-    "spec_sha256": "45a217987cfc5466849947376734bd66e22d2cc42a97dea7d7afc17bb40733bb",
-    "pair_sha256": "443d16d4d25a47754462dbdebe9eb494e66550d8cd3fb66499f9d88c30d94463"
+    "runner_sha256": "33f916499892e1bc14bb07f0b378f15ebd364181f8b0e8e890e89c579a28dd4f",
+    "spec_sha256": "5aeced426158343ae993385466806433e10b8f6ebce42dafd1e650d986badf00",
+    "pair_sha256": "3d1abcd93a10225691f8dc690e371fc3b66c366684cb3ef6e2cbe2f2cc9b0180"
   },
   {
     "workflow": "repository.sync.push.prepare",
@@ -250,9 +250,9 @@ export const WORKFLOW_CONTRACT_LOCK = Object.freeze([
     "runner_entry": "sync-push.mjs",
     "contract_spec": "sync-push.md",
     "contract_test": "sync-push.test.mjs",
-    "runner_sha256": "3428c90518b2858367fe2a20619608b1c0dddb09e22a5863a30bb69058dba45f",
-    "spec_sha256": "99f7196b4ddb74d541751e79d0ce894181cb895d10507b9657ae9a4768246feb",
-    "pair_sha256": "1d88fe3375319df0569557e887b4f5411e21cbd9f3646817a91ba824b03cf076"
+    "runner_sha256": "9a652510def7035bd9739c6b83eab414516be8f99d4f4701a012a078540de76b",
+    "spec_sha256": "cc45211d15ef6224493e0fa78f554013eb43ff2134c32ac75027dd4b4575dd2a",
+    "pair_sha256": "74e23bb9370ab7337218369f19e2bec2325b44f916244dbfd6a0d6bca2d3aaf0"
   },
   {
     "workflow": "repository.sync.push.draft.prepare",
@@ -261,9 +261,9 @@ export const WORKFLOW_CONTRACT_LOCK = Object.freeze([
     "runner_entry": "sync-push.mjs",
     "contract_spec": "sync-push.md",
     "contract_test": "sync-push.test.mjs",
-    "runner_sha256": "3428c90518b2858367fe2a20619608b1c0dddb09e22a5863a30bb69058dba45f",
-    "spec_sha256": "99f7196b4ddb74d541751e79d0ce894181cb895d10507b9657ae9a4768246feb",
-    "pair_sha256": "07622dd82b3c661a492301c0617678a39436eee6637866b42382f0e5fbe92ada"
+    "runner_sha256": "9a652510def7035bd9739c6b83eab414516be8f99d4f4701a012a078540de76b",
+    "spec_sha256": "cc45211d15ef6224493e0fa78f554013eb43ff2134c32ac75027dd4b4575dd2a",
+    "pair_sha256": "848e9e5c14d1aba2c3383adca48caa1bf1833f816ec7dd0f108338251ed4a15c"
   },
   {
     "workflow": "repository.sync.push.apply",
@@ -272,9 +272,9 @@ export const WORKFLOW_CONTRACT_LOCK = Object.freeze([
     "runner_entry": "sync-push.mjs",
     "contract_spec": "sync-push.md",
     "contract_test": "miku-scm-sync-draft-pr.test.mjs",
-    "runner_sha256": "3428c90518b2858367fe2a20619608b1c0dddb09e22a5863a30bb69058dba45f",
-    "spec_sha256": "99f7196b4ddb74d541751e79d0ce894181cb895d10507b9657ae9a4768246feb",
-    "pair_sha256": "eabaed4beaf1845629911c58bc4436dbef71a43b759f03340eb99c710aafd07b"
+    "runner_sha256": "9a652510def7035bd9739c6b83eab414516be8f99d4f4701a012a078540de76b",
+    "spec_sha256": "cc45211d15ef6224493e0fa78f554013eb43ff2134c32ac75027dd4b4575dd2a",
+    "pair_sha256": "330052f567dcd5553e09ca7602d53abce3b8e81026aad6e4d14cee573a5c7e36"
   },
   {
     "workflow": "repository.sync.push.pr.resume",
@@ -283,9 +283,9 @@ export const WORKFLOW_CONTRACT_LOCK = Object.freeze([
     "runner_entry": "sync-push.mjs",
     "contract_spec": "sync-push.md",
     "contract_test": "miku-scm-sync-draft-pr.test.mjs",
-    "runner_sha256": "3428c90518b2858367fe2a20619608b1c0dddb09e22a5863a30bb69058dba45f",
-    "spec_sha256": "99f7196b4ddb74d541751e79d0ce894181cb895d10507b9657ae9a4768246feb",
-    "pair_sha256": "e57444b570881e73fff41dbad5134d237dab4d9340f12dcf901894170728f477"
+    "runner_sha256": "9a652510def7035bd9739c6b83eab414516be8f99d4f4701a012a078540de76b",
+    "spec_sha256": "cc45211d15ef6224493e0fa78f554013eb43ff2134c32ac75027dd4b4575dd2a",
+    "pair_sha256": "367e742514ffa015086235ff982de9a2673bcec9d9378d852fa209cab76b5681"
   },
   {
     "workflow": "repository.sync.push.evidence.read",
@@ -294,9 +294,9 @@ export const WORKFLOW_CONTRACT_LOCK = Object.freeze([
     "runner_entry": "sync-push.mjs",
     "contract_spec": "sync-push.md",
     "contract_test": "sync-push.test.mjs",
-    "runner_sha256": "3428c90518b2858367fe2a20619608b1c0dddb09e22a5863a30bb69058dba45f",
-    "spec_sha256": "99f7196b4ddb74d541751e79d0ce894181cb895d10507b9657ae9a4768246feb",
-    "pair_sha256": "bc3ff0db6cd07f350d98b60b9b5e5c82ea593e5cff463feb92c67801eeed5ebb"
+    "runner_sha256": "9a652510def7035bd9739c6b83eab414516be8f99d4f4701a012a078540de76b",
+    "spec_sha256": "cc45211d15ef6224493e0fa78f554013eb43ff2134c32ac75027dd4b4575dd2a",
+    "pair_sha256": "6fdb762a360b509759ba94a1f1c29c9522ee70a001b04787214b99aedb87ab64"
   },
   {
     "workflow": "repository.post-merge.next-work",
@@ -305,9 +305,9 @@ export const WORKFLOW_CONTRACT_LOCK = Object.freeze([
     "runner_entry": "post-merge-next-work.mjs",
     "contract_spec": "scm-rules.md",
     "contract_test": "post-merge-next-work.test.mjs",
-    "runner_sha256": "aa573b91c21c81209b3d482d6e31424676993ec38db48a6619f964933ff54965",
+    "runner_sha256": "ebbb0697735df4b9765a1cf410112c2f4db163a8b3728cae48559ba107e610a0",
     "spec_sha256": "19e36a7d384c1a4a43c30fbbf3a7bfc857504d7d0bc748d0631e97000e7aa3b7",
-    "pair_sha256": "4eb6b8f2aa7ef13e0b578b2691a585813aae54f2a583f48c211a3b7dc86d28cd"
+    "pair_sha256": "6eb44da6f050891dd3aeccd3134b2d0ef12bfece127959e7307ae982820904d1"
   },
   {
     "workflow": "repository.done.recover",
@@ -316,9 +316,9 @@ export const WORKFLOW_CONTRACT_LOCK = Object.freeze([
     "runner_entry": "done-recovery.mjs",
     "contract_spec": "done-recovery.md",
     "contract_test": "done-recovery.test.mjs",
-    "runner_sha256": "dbae7171dcccb82a7aa73603c2998c6aedeeff132f7c8e1109416eba35efdc57",
+    "runner_sha256": "da977e9326602620d99b392be3273e8490bd26c87bfa4d3f098dc30af61237ec",
     "spec_sha256": "4dddde0fb392e20a70e9b645ea94b3a9278bc447635da01469626395774c6c4f",
-    "pair_sha256": "8be8180e8b20028cea9d30943c485e3877c093b62fd9c9d03873499d27ace1c6"
+    "pair_sha256": "8d6bf30d4c1d0d34d0b76020b5b9a14fa6a41566cb121880f6eecfdfc90f0009"
   },
   {
     "workflow": "work.commit",

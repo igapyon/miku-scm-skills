@@ -61,3 +61,43 @@ stage and current Git state. Before any manual continuation, match Git's
 `CHERRY_PICK_HEAD` to the recorded `active_commit` and current HEAD to
 `head_before_replay`. Review any partly restored index, worktree and
 untracked files before acting on the stash. The old resume flags are disabled.
+
+## Return to normal work
+
+If recovery needs a temporary linked worktree, record the user's original
+worktree and the temporary path before starting. Carry both paths through any
+later sync requests for that recovery. Use the original worktree for normal
+work unless the user has chosen another permanent location.
+
+When the temporary worktree has already completed the transition from
+`-done`, use its saved operation result and the Git refs to verify the old
+branch and HEAD and the new branch and HEAD. Reuse that new branch for the
+handoff. Do not repeat the frozen-branch pull in another worktree. If the
+saved transition or branch identity cannot be confirmed, stop for inspection.
+
+Once the normal work branch is ready, confirm that both paths belong to the
+same repository. Inspect each checkout's branch, HEAD, index, worktree and
+untracked files, and resolve any active Git operation before switching.
+Preserve each checkout's work and account for any staged, unstaged and
+untracked changes that need to follow the new branch. If the temporary
+worktree holds that branch, release it there by detaching at its verified
+HEAD once the work is safe to carry. Use `git switch --no-overwrite-ignore`
+when detaching and when checking out the exact branch in the original
+worktree. Restore the reviewed changes there, preserving their staged or
+unstaged state. Keep the rescue ref and recovery records.
+
+Establish the branch base in the original worktree before creating or
+replaying local commits on the recovered branch. While its HEAD is still at
+the verified base, run `repository.sync.pull --repo <original-worktree>
+--remote <remote> --base <base> --apply` with the same remote and base as the
+verified transition. An exact-base no-op or successful fast-forward records
+the base in the original worktree. Base records are bound to their worktree,
+so keep the temporary records as evidence. If the branch already has local
+commits and lacks a verified base record in the original worktree, stop the
+handoff for separate recovery.
+
+Verify the branch, HEAD and transferred changes in the original worktree
+after the pull before reporting a return to normal work. If the switch,
+transfer or base recording cannot be completed safely, report both paths,
+their current branches and the remaining blocker. A runner's success in the
+temporary worktree confirms that step only.
