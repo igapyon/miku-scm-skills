@@ -183,6 +183,9 @@ draft path, and a manual compare URL. A pre-create read or validation failure
 returns `not-created` or `conflict` while keeping the Git operation completed.
 An uncertain create returns `unresolved`; do not issue another create.
 
+If releasing the sync lock fails, retain the known operation result and add
+a warning. Inspect the lock before starting another sync.
+
 Resume the exact operation with:
 
 ```text

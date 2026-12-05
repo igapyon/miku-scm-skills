@@ -245,7 +245,7 @@ test("an existing pull whose detail read fails can only be reconciled, never rep
   assert.equal(createCount, 0);
 });
 
-test("sync push defers its old PR lookup and creates one verified Draft PR after Git publication", async (t) => {
+test("sync push returns the verified publication and Draft PR even if lock release fails", async (t) => {
   const f = await fixture(t);
   await f.stage("feature.txt", "feature\n");
   const prepared = await prepareSyncPush(f.options, { git: githubGit });
@@ -269,6 +269,7 @@ test("sync push defers its old PR lookup and creates one verified Draft PR after
         if (args[0] === "api" && args[3] === "repos/acme/widget/pulls/77") {
           const branch = f.git(["branch", "--show-current"]).replace(/-done$/, "");
           const sha = f.git(["rev-parse", "HEAD"]);
+          await f.write("workplace/miku-scm/sync/miku-scm-sync.lock", "Unreadable lock record");
           return { ok: true, stdout: JSON.stringify(pullDetail({ ...prepared, branch, head: sha,
             repository: { host: "github.com", full_name: "acme/widget" }, base: "devel" }, { number: 77 })) };
         }
@@ -281,6 +282,8 @@ test("sync push defers its old PR lookup and creates one verified Draft PR after
   assert.equal(result.pr_status, "created");
   assert.equal(result.pr_url, createdUrl);
   assert.equal(result.pull_request_mutation, true);
+  assert.equal(result.operation_id, prepared.operation_id);
+  assert.match(result.warnings.join("\n"), /Could not release the sync lock/);
   assert.equal(f.git(["branch", "--show-current"]), `${workBranch}-done`);
   assert.equal(calls.length, 3);
   assert.equal(calls.filter(({ args }) => args[0] === "pr" && args[1] === "create").length, 1);

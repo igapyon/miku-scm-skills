@@ -32,7 +32,7 @@ One `miku-scm sync push` request connects these steps:
 2. Draft a PR title and body from the complete base-to-HEAD change range.
 3. Create a backup branch and consolidate the work into a commit using that PR text as its message.
 4. Push to the work branch after checking the expected remote state, verify the result, and mark the local branch with `-done`.
-5. Return the PR creation URL and saved draft for your review.
+5. Create or verify the Draft PR and report its URL. If the PR step cannot complete, report its status and the next action.
 
 The helper creates a Draft PR after it verifies the push, when `gh` is installed and can access the repository. If `gh` is not on PATH, push still completes and the result includes the saved draft path and manual compare URL. You review and merge the PR in GitHub. After merging, ask `miku-scm sync pull` again: it checks the merged PR and updated base before creating the next work branch. If PR creation has an uncertain result, resume only its saved operation with `repository.sync.push.pr.resume`; it will reconcile by reading and will not create a duplicate PR.
 
@@ -44,6 +44,12 @@ The helper creates a Draft PR after it verifies the push, when `gh` is installed
 - **A consistent explanation for review.** PR text covers the changes being consolidated and becomes the final commit message. Saved Markdown drafts can be reviewed and pasted into GitHub.
 - **Changes stay tied to what was checked.** Before applying a prepared operation, the runner rechecks the relevant branch, commit, draft, and remote state. An unexpected change stops the operation.
 - **Recovery evidence stays available.** Recommit creates a backup; pull retains a stash when it needs to carry local changes. Run records distinguish work that was not applied, partial completion, and an uncertain outcome that needs inspection.
+
+## Design principle
+
+Keep miku-scm simple enough to understand, verify, and recover. Extra automation can introduce more failure paths and make the workflow less reliable.
+
+Prefer standard Git commands and the existing workflows. Add branches in the workflow or new saved state only when they address a concrete need and their behavior can be verified. If an exceptional case cannot be handled safely, preserve the current state, stop, and report what is needed to continue.
 
 ## Choose a Skill
 
@@ -68,7 +74,7 @@ Both Skills require explicit invocation. Installing both does not make a writing
 | `github-writer: write PR text for the current branch` | Draft and save PR Markdown from committed branch changes using local evidence only. |
 | `github-writer: write GitHub About text` | Draft a short repository description from the README and project metadata. |
 
-PR creation and merging, tag changes, and Release publication remain human steps in the normal SCM flow. Here, `draft` means the saved PR title and body, not a GitHub draft PR. The older `miku-scm pr recommit push` spelling remains an alias.
+Reviewing and merging the PR, changing tags, and publishing Releases remain human steps. The older `miku-scm pr recommit push` spelling remains an alias.
 
 ## Install
 
@@ -126,7 +132,7 @@ pullで共有された変更を取り込み、作業を加えたらpushで送る
 2. ベースからHEADまでの変更全体をもとに、PRのタイトルと本文を作成します。
 3. バックアップブランチを作り、PR文面をコミットメッセージに使って変更を1つのコミットにまとめます。
 4. リモートの状態が想定どおりか確認して作業ブランチへpushし、結果を確認して、ローカルのブランチ名に `-done` を付けます。
-5. 確認用に、PR作成URLと保存した下書きを返します。
+5. Draft PR を作成または確認して URL を返します。PR の工程が完了できない場合は、その状態と次の操作を案内します。
 
 pushの確認後、`gh` がインストールされ、リポジトリにアクセスできる場合は、ヘルパーがDraft PRを作成します。`gh` がPATHにない場合もpushは完了し、保存した文面のパスと手動作成用の比較URLを返します。利用者はGitHub上でPRをレビューしてマージします。マージ後にもう一度 `miku-scm sync pull` と依頼すると、マージ済みのPRと更新されたベースを確認してから、次の作業ブランチを作成します。PR作成結果が不明な場合は、`repository.sync.push.pr.resume` で同じ操作の照合だけを再開します。この再開では重複するPRを作成しません。
 
@@ -138,6 +144,12 @@ pushの確認後、`gh` がインストールされ、リポジトリにアク�
 - **レビュー向けの説明とコミットメッセージがそろいます。** PR文面は、まとめる変更の内容を説明し、そのまま最終コミットのメッセージになります。Markdownの下書きを確認してGitHubへ貼り付けられます。
 - **確認した内容に結び付けて実行します。** 準備済みの操作を適用する前に、対象のブランチ、コミット、下書き、リモートの状態を再確認します。想定外の変化があれば停止します。
 - **復旧の手掛かりが残ります。** 再コミット時はバックアップを作り、pullでローカルの変更を退避する必要があるときはstashを保持します。実行記録では、未適用、一部完了、結果が不確実で確認が必要な状態を区別します。
+
+## 設計原則
+
+miku-scm は、動作を理解しやすく、結果を確認しやすく、失敗時に復旧しやすい設計にします。便利さのために仕組みを複雑にしすぎると、かえって品質や安定性を損なうことがあります。
+
+Git の標準機能と既存の手順を優先します。分岐や保存する状態を増やすのは、具体的な必要性があり、動作を検証できる場合に限ります。安全に処理できるか判断できない例外では、作業状態を保全して停止し、再開に必要な情報を示します。
 
 ## Skillの選び方
 
@@ -162,7 +174,7 @@ pushの確認後、`gh` がインストールされ、リポジトリにアク�
 | `github-writer で今のブランチのPR文面を作って` | ローカルの情報だけを使い、ブランチのコミット済みの変更からPR用Markdownを作成・保存します。 |
 | `github-writer で GitHub About を書いて` | READMEとプロジェクトのメタデータから、短いリポジトリ説明文を作成します。 |
 
-通常のSCMフローでは、PRの作成とマージ、タグの変更、Releaseの公開は人間が行います。ここでの `draft` は保存されたPRのタイトルと本文を指し、GitHubのドラフトPRを意味しません。従来の `miku-scm pr recommit push` という表記も別名として使えます。
+PR のレビューとマージ、タグの変更、Release の公開は人が行います。従来の `miku-scm pr recommit push` という表記も別名として使えます。
 
 ## インストール
 

@@ -200,7 +200,9 @@ default, `git status -sb` reports `## <next-branch>...<remote>/<base>`; settings
 that disable or restrict tracking are respected. Verify the shared ref before
 branch creation and the created branch's SHA before checkout; a moved ref
 stops the transition before switching to an unreviewed commit.
-An already recorded transition cannot create more next branches.
+An already recorded transition in the same worktree cannot create more next
+branches. If recovery used a temporary worktree, reuse the verified result
+when [returning to the original worktree](runtime-done-recovery.md#return-to-normal-work).
 
 Standalone `github merge done` on a frozen branch uses the same sync flow.
 The direct `repository.post-merge.next-work` compatibility entry delegates

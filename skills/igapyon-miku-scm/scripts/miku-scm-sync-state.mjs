@@ -338,6 +338,20 @@ export async function openSync(repo, dependencies, id, recover = false, recovery
     return { ctx, release };
   } catch (error) { error.mutationInvoked = false; throw error; }
 }
+
+export async function runAndReleaseSyncLock(release, run) {
+  let outcome;
+  try {
+    outcome = await run();
+    return outcome;
+  } finally {
+    try { await release(); } catch {
+      if (outcome) {
+        outcome.warnings = [...(outcome.warnings ?? []), "Could not release the sync lock. Check the lock before starting another sync."];
+      }
+    }
+  }
+}
 export async function beforeAction(ctx, op, phase) {
   if (ctx.dependencies.beforeAction) await ctx.dependencies.beforeAction(phase, ctx, op);
   op.phase = phase;

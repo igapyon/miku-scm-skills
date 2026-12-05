@@ -3,7 +3,7 @@ import path from "node:path";
 import { assertNextWorkHistory, inspectNextWorkBranch, nextWorkAdvice, prepareNextWorkBranch, switchNextWorkBranch, unusedWorkBranchName } from "./miku-scm-next-work.mjs";
 import { MergeReadUnavailable, verifyMergedPull } from "./miku-scm-sync-merge-check.mjs";
 import { assertNotDoneRescueBranch } from "./miku-scm-rescue-branch.mjs";
-import { SHA, afterAction, ancestor, assertIdle, assertRemote, assertSnapshot, beforeAction, branch, checkPending, failure, fetchBase, head, loadOperation, newId, newOperation, openSync, readBaseRecord, readJson, remoteState, requireFetchBranch, resolveBase, saveBaseRecord, saveOperation, snapshot } from "./miku-scm-sync-state.mjs";
+import { SHA, afterAction, ancestor, assertIdle, assertRemote, assertSnapshot, beforeAction, branch, checkPending, failure, fetchBase, runAndReleaseSyncLock, head, loadOperation, newId, newOperation, openSync, readBaseRecord, readJson, remoteState, requireFetchBranch, resolveBase, saveBaseRecord, saveOperation, snapshot } from "./miku-scm-sync-state.mjs";
 import { createBackup, guardIgnored, integrateGit, locateStash, rebaseIdentity, requireGitCapabilities, restoreWork, stashWork, verifyLocation } from "./miku-scm-sync-worktree.mjs";
 
 export function parseArgs(argv, cwd = process.cwd()) {
@@ -273,17 +273,7 @@ async function legacyPostMergeSnapshot(ctx, expected) {
 export async function runSyncPull(options, dependencies = {}) {
   const id = options.confirmMerged || options.resume || options.abort || newId();
   const { ctx, release } = await openSync(options.repo, dependencies, id, Boolean(options.confirmMerged || options.resume || options.abort), { allowMissingInitialization: Boolean(options.abort) });
-  let outcome;
-  try {
-    outcome = await runLockedPull(ctx, id, options);
-  } finally {
-    try { await release(); } catch {
-      if (outcome) {
-        outcome.warnings = [...(outcome.warnings ?? []), "Could not release the sync lock. Check the lock before starting another sync."];
-      }
-    }
-  }
-  return outcome;
+  return runAndReleaseSyncLock(release, () => runLockedPull(ctx, id, options));
 }
 
 async function runLockedPull(ctx, id, options) {

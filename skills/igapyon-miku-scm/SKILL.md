@@ -55,7 +55,11 @@ saved PR text and a GitHub Draft PR; the human reviews and merges it. This Skill
 Before editing the target worktree, committing, synchronizing, or switching to
 the next branch after a merge, check the current branch. For `*-done` and
 `rescue/done/*`, apply [the frozen branch procedure](references/runtime-done-recovery.md)
-before any normal runner call. After a successful sync push that leaves
+before any normal runner call. If you used a temporary worktree for recovery,
+follow [the return to normal work](references/runtime-done-recovery.md#return-to-normal-work)
+before reporting that normal work can resume.
+
+After a successful sync push that leaves
 `*-done` checked out, report the Draft PR result, name that branch, say it is
 frozen, and tell the user to run `miku-scm sync pull` after the PR merge before
 starting new work.
@@ -159,10 +163,9 @@ later writes. Keep confirmed success, not applied, and unknown outcomes distinct
 - Draft locations are conventions: if a source uses another location, warn and
   import a working copy while retaining the source. Missing operational ignore
   setup is handled through Git's local `info/exclude`, not a tracked ignore edit.
-- On a merged `-done` branch, preserve the post-merge helper's work transfer:
-  unstaged/untracked changes use its exact retained stash across next-branch
-  creation; staged changes remain a blocker. Do not delete that stash after
-  success or failure.
+- On a merged `-done` branch, `sync pull` carries staged, unstaged and untracked
+  changes across next-branch creation. Keep its stash if one was created.
+  The legacy `repository.post-merge.next-work` entry requires an empty index.
 
 ## Detailed references
 
