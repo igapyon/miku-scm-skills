@@ -73,6 +73,23 @@ output. Never rerun a workflow to change its output format. Mechanical workflows
 other than sync return the runner's `human_output` unchanged. For sync, explain
 the result and next action in the user's language.
 
+For every user-facing result from an SCM workflow that operates on a local
+repository, append a separate context block after the runner evidence:
+
+```text
+project root: <canonical worktree root>
+daybook root: <known active daybook root, or 未解決>
+```
+
+Use the real worktree root reported by the runner. If it is not reported, resolve
+the supplied `--repo` path to its Git top level with a read-only query. Resolve
+the daybook root only from the current execution's established daybook context;
+if it is not known, say `未解決` without guessing or starting separate daybook
+discovery for this field. Keep these local paths out of public PR, Issue,
+Release, About, and comment text. Preserve non-sync runner `human_output`
+unchanged and put the context block outside it; for sync, explain the result in
+the user's language before the same context block.
+
 For a sync sequence, keep IDs and digests from this conversation. Only
 `prepared` advances sync push. Use its bounded PR evidence first. If a major
 change needs more detail, request the necessary paths in one read-only
