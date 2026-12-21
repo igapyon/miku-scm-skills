@@ -90,6 +90,29 @@ Release, About, and comment text. Preserve non-sync runner `human_output`
 unchanged and put the context block outside it; for sync, explain the result in
 the user's language before the same context block.
 
+**Repository selection during daybook use.**
+
+Follow the active `igapyon-miku-daybook` skill's root resolution and Git
+operation rules as the authoritative source for daybook context. The launch
+root, project root, and daybook root may be different directories.
+If the repository selection or root separation rules in this Skill conflict
+with those in `igapyon-miku-daybook`, follow the daybook specification and
+warn the user about the discrepancy.
+
+- Honor an explicit user target first. Otherwise select the repository for the
+  work being continued, including a subsequent sync for that same work.
+- For new work without an established target, use the resolved project root.
+  If it is unresolved and the launch root is the daybook root, use the daybook
+  root. Use the daybook root for Git requests about records stored there.
+- If the target remains ambiguous, ask before invoking the workflow. Verify the
+  selected Git root and branch read-only and show both before invoking the runner.
+  Always pass its absolute Git root explicitly as `--repo` during daybook use.
+  Keep that target throughout confirmation, resume, and recovery, including
+  the exact returned apply arguments for sync push.
+- Keep references to project results in daybook records. When the roots differ,
+  keep daybook links, paths, and resume pointers out of project files and
+  repository-facing text. The context block above is conversational output only.
+
 For a sync sequence, keep IDs and digests from this conversation. Only
 `prepared` advances sync push. Use its bounded PR evidence first. If a major
 change needs more detail, request the necessary paths in one read-only
